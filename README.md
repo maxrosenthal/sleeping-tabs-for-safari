@@ -89,7 +89,11 @@ This is the way to avoid "Allow unsigned extensions" today: a build signed with 
 2. Download or clone this repository and double-click `Open in Xcode.command` in Finder. It creates the Xcode project and opens it.
 3. Select each of the two targets, set Signing & Capabilities > Team to your account, choose "My Mac" and press Run.
 4. In Safari > Settings > Extensions, tick Sleeping Tabs for Safari and allow it on all websites.
- From the command line, `scripts/build-safari.sh` does the same; see the comments at the top of the script for signing options.
+5. To keep the app, use Product > Show Build Folder in Finder and copy `Products/Debug/Sleeping Tabs for Safari.app` to Applications. If you downloaded a release before, move that copy to the Trash so Safari does not list the extension twice.
+
+If Xcode stops with "Embedded binary's bundle identifier is not prefixed with the parent app's bundle identifier", the two targets' identifiers no longer match. Under Build Settings > Product Bundle Identifier (expand it to see Debug and Release), the extension's identifier must be the app's plus `.Extension`, for example `io.github.yourname.SleepingTabs` and `io.github.yourname.SleepingTabs.Extension`. Change the same value in `ViewController.swift`, then use Product > Clean Build Folder and Run again.
+
+From the command line, `scripts/build-safari.sh` does the same; see the comments at the top of the script for signing options.
 
 ## How it works
 
