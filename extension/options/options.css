@@ -1,0 +1,37 @@
+:root {
+  --bg: #f6f6f8; --fg: #1d1d22; --muted: #6a6a75; --card: #fff; --border: rgba(0,0,0,0.09); --accent: #4b47c9; --btn: #ececf1;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b1f; --fg: #ececf1; --muted: #9a9aa6; --card: #25252b; --border: rgba(255,255,255,0.09); --accent: #8d89ff; --btn: #33333a; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 16px 48px; }
+header { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 22px; }
+h2 { margin: 0 0 10px; font-size: 15px; }
+section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+.muted { color: var(--muted); margin: 0 0 8px; }
+.saved { color: var(--accent); }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.field small { flex-basis: 100%; }
+.check { display: block; padding: 5px 0 5px 26px; position: relative; }
+.check input { position: absolute; left: 0; top: 7px; }
+small { display: block; color: var(--muted); font-size: 12px; }
+select, input[type=text], textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
+input.short { width: 70px; }
+textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+button { font: inherit; color: inherit; background: var(--btn); border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+.row { display: flex; gap: 8px; margin-top: 8px; }
+#lost-list { list-style: none; padding: 0; margin: 0; }
+#lost-list li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+#lost-list li:first-child { border-top: 0; }
+#lost-list .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lost-list a { color: var(--accent); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+footer { text-align: center; font-size: 12px; margin-top: 18px; }

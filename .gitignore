@@ -1,0 +1,8 @@
+# Generated Xcode project and build output (scripts/build-safari.sh)
+build/
+DerivedData/
+*.xcarchive
+
+node_modules/
+test-results/
+.DS_Store

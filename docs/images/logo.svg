@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sleeping Tabs logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#625CE0"/>
+      <stop offset="1" stop-color="#302A80"/>
+    </linearGradient>
+    <mask id="crescent">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="297" cy="225" r="123" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="113" fill="url(#bg)"/>
+  <circle cx="230" cy="282" r="143" fill="#FFF6DE" mask="url(#crescent)"/>
+  <path d="M317 102H410L317 195H410" fill="none" stroke="#FFF6DE" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

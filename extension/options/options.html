@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sleeping Tabs Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../icons/icon-64.png" width="40" height="40" alt="">
+      <div>
+        <h1>Sleeping Tabs</h1>
+        <p class="muted">Changes save automatically. <span id="saved" class="saved" hidden>Saved</span></p>
+      </div>
+    </header>
+
+    <section>
+      <h2>Automatic sleep</h2>
+      <label class="field">
+        <span>Put background tabs to sleep after</span>
+        <select id="idleMinutes">
+          <option value="0">Never</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">1 hour</option>
+          <option value="120">2 hours</option>
+          <option value="240">4 hours</option>
+          <option value="480">8 hours</option>
+          <option value="1440">1 day</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="skipPinned"> Never put pinned tabs to sleep</label>
+      <label class="check"><input type="checkbox" id="skipAudible"> Never put tabs to sleep while they play audio or video</label>
+      <label class="check"><input type="checkbox" id="skipDirtyForms"> Never put tabs with unsaved form input to sleep</label>
+      <label class="check"><input type="checkbox" id="suspendUninspectable"> Also put tabs to sleep that Sleeping Tabs cannot inspect
+        <small>Tabs where the playback/form check cannot run, for example because website access was not granted or Safari has not loaded the tab yet. Off is safer.</small></label>
+    </section>
+
+    <section>
+      <h2>Never put these sites to sleep</h2>
+      <p class="muted">One domain per line. Subdomains are included, so <code>example.com</code> also covers <code>mail.example.com</code>.</p>
+      <textarea id="allowlist" rows="6" spellcheck="false" placeholder="example.com"></textarea>
+    </section>
+
+    <section>
+      <h2>YouTube</h2>
+      <label class="check"><input type="checkbox" id="youtubeSavePosition"> Resume videos where I left off (positions under 10 s are ignored)</label>
+      <label class="check"><input type="checkbox" id="youtubeThumbnails"> Show the video thumbnail on sleeping tabs
+        <small>Loads the image from i.ytimg.com. Apart from the site favicon, this is the only thing a sleeping tab loads from the network. Turn it off for a neutral card.</small></label>
+    </section>
+
+    <section>
+      <h2>Sleeping tab page</h2>
+      <label class="field">
+        <span>Title prefix</span>
+        <input type="text" id="titlePrefix" maxlength="4" placeholder="none" class="short">
+        <small>Optional character shown before the title of sleeping tabs, for example <code>💤</code>.</small>
+      </label>
+      <label class="check"><input type="checkbox" id="dimFavicon"> Dim the favicon of sleeping tabs (when the site allows it)</label>
+      <label class="check"><input type="checkbox" id="wakeOnFocus"> Wake a sleeping tab as soon as I switch to it
+        <small>Off by default, so you can click through sleeping tabs without loading each one.</small></label>
+    </section>
+
+    <section id="recovery">
+      <h2>Recovery</h2>
+      <p class="muted" id="lost-empty">No lost tabs. Sleeping tabs that were closed together with their window, or that Safari could not restore after a relaunch, appear here for 14 days.</p>
+      <ul id="lost-list"></ul>
+      <div class="row" id="lost-actions" hidden>
+        <button type="button" id="reopen-all">Reopen all</button>
+        <button type="button" id="dismiss-all">Dismiss all</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Diagnostics</h2>
+      <p class="muted">What Sleeping Tabs saw the last time the browser started. Useful for checking how Safari treats sleeping tabs across a relaunch.</p>
+      <dl id="diag"></dl>
+    </section>
+
+    <section>
+      <h2>Keyboard shortcuts</h2>
+      <ul id="shortcuts" class="muted"></ul>
+      <p class="muted">Change them in Safari under Settings &gt; Extensions, or in Chromium at chrome://extensions/shortcuts.</p>
+    </section>
+
+    <footer class="muted">Sleeping Tabs is free and open source (MIT). It sends nothing anywhere.</footer>
+  </main>
+  <script src="../lib/compat.js"></script>
+  <script src="../lib/core.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
