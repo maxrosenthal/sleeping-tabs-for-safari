@@ -29,6 +29,7 @@
     allowlist: [],
     youtubeSavePosition: true,
     youtubeThumbnails: true,
+    pagePreviews: true, // the page's own preview image (og:image) on non-video sleeping tabs
     titlePrefix: '',
     dimFavicon: true,
     wakeOnFocus: false,
@@ -109,6 +110,7 @@
     if (info.favicon && isHttpUrl(info.favicon) && info.favicon.length <= MAX_FAVICON_URL_LENGTH) {
       p.set('f', info.favicon);
     }
+    if (info.image && safeImageSrc(info.image) && isHttpUrl(info.image)) p.set('i', info.image);
     if (info.position >= 1) p.set('p', String(Math.floor(info.position)));
     if (info.duration > 0 && Number.isFinite(info.duration)) p.set('d', String(Math.floor(info.duration)));
     if (info.channel) p.set('c', String(info.channel));
@@ -139,6 +141,7 @@
       url: valid ? target : null,
       title: sp.get('t') || '',
       favicon: safeHttpUrl(safeImageSrc(sp.get('f'))), // only http(s), never data: or javascript:
+      image: safeHttpUrl(safeImageSrc(sp.get('i'))),
       position: num(sp.get('p')),
       duration: num(sp.get('d')),
       channel: sp.get('c') || '',
@@ -244,6 +247,25 @@
     let t = cleanTitle(title);
     if (parseYouTube(url)) t = t.replace(/\s+-\s+YouTube$/, '');
     return t;
+  }
+
+  // Picks the preview image for a non-video page from what the probe read: the og:image /
+  // twitter:image URL and the og:title next to it. Returns '' when there is none, when it is
+  // unsafe, or when it probably describes another page: single-page apps (YouTube among
+  // them) often leave the previous page's meta tags in place, so the og:title has to match
+  // the tab's title.
+  function pickPreviewImage(meta, pageUrl, docTitle) {
+    if (!meta || typeof meta !== 'object') return '';
+    const image = safeImageSrc(meta.image);
+    if (!image || !isHttpUrl(image)) return '';
+    if (parseYouTube(pageUrl)) return ''; // videos use the real thumbnail
+    const host = hostOf(pageUrl);
+    if (/(^|\.)youtube\.com$/.test(host) && /\/img\/desktop\/yt_1200/.test(image)) return ''; // generic logo
+    const norm = (t) => cleanTitle(t).toLowerCase().replace(/\s+/g, ' ').trim();
+    const ogTitle = norm(meta.title);
+    const title = norm(docTitle);
+    if (ogTitle && title && !title.includes(ogTitle) && !ogTitle.includes(title)) return '';
+    return image;
   }
 
   function formatDuration(seconds) {
@@ -386,6 +408,7 @@
       url: info.url,
       title: info.title || '',
       favicon: info.favicon || '',
+      image: info.image || '',
       position: info.position || 0,
       duration: info.duration || 0,
       channel: info.channel || '',
@@ -477,6 +500,7 @@
     isHttpUrl,
     safeHttpUrl,
     safeImageSrc,
+    pickPreviewImage,
     hostOf,
     buildSuspendedUrl,
     parseSuspendedUrl,

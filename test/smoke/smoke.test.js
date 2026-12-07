@@ -31,9 +31,8 @@ function silentWav(seconds) {
   return b;
 }
 
-async function thumbnailPng() {
+async function thumbnailPng(w = 1280, h = 720) {
   const { encodePng } = await import('../../scripts/lib/png.mjs');
-  const w = 1280, h = 720;
   const px = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -60,8 +59,10 @@ const youtubeHtml = (autoplay) => `<!doctype html><html><head>
 <input id="search" name="search_query">
 </body></html>`;
 
-const plainHtml = (title, extra = '') =>
-  `<!doctype html><html><head><title>${title}</title></head><body><h1>${title}</h1>${extra}</body></html>`;
+const plainHtml = (title, extra = '', head = '') =>
+  `<!doctype html><html><head><title>${title}</title>${head}</head><body><h1>${title}</h1>${extra}</body></html>`;
+const ogHead = (image, ogTitle) =>
+  `<meta property="og:image" content="${image}"><meta property="og:title" content="${ogTitle}">`;
 
 let ctx;
 let sw;
@@ -114,6 +115,8 @@ test.before(async () => {
   const thumb = await thumbnailPng();
   const wav = silentWav(60);
   const icon = fs.readFileSync(path.join(EXT, 'icons/icon-32.png'));
+  const wide = await thumbnailPng(1200, 630);
+  const square = await thumbnailPng(400, 400);
   ctx = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
@@ -132,6 +135,17 @@ test.before(async () => {
   });
   await ctx.route('https://example.test/**', (route) => {
     const u = new URL(route.request().url());
+    if (u.pathname === '/wide.png') return route.fulfill({ body: wide, contentType: 'image/png' });
+    if (u.pathname === '/square.png') return route.fulfill({ body: square, contentType: 'image/png' });
+    if (u.pathname === '/article') {
+      return route.fulfill({ body: plainHtml('Big news - Example Times', '', ogHead('/wide.png', 'Big news')), contentType: 'text/html' });
+    }
+    if (u.pathname === '/channel') {
+      return route.fulfill({ body: plainHtml('Some Channel', '', ogHead('https://example.test/square.png', 'Some Channel')), contentType: 'text/html' });
+    }
+    if (u.pathname === '/stale') {
+      return route.fulfill({ body: plainHtml('Current page', '', ogHead('/wide.png', 'Previous page')), contentType: 'text/html' });
+    }
     if (u.pathname === '/form') return route.fulfill({ body: plainHtml('Form page', '<textarea id="ta"></textarea>'), contentType: 'text/html' });
     return route.fulfill({ body: plainHtml('Example ' + u.pathname), contentType: 'text/html' });
   });
@@ -346,6 +360,37 @@ test('autoplay moved a background tab to the next video: thumbnail, title and UR
   await page.waitForFunction(() => document.getElementById('thumb-img').src.includes('NeXtViDeO_1'));
   assert.equal(await page.textContent('#title'), 'The Next Video');
   await page.close();
+});
+
+test('preview images for other pages: wide, square, and stale meta tags', async () => {
+  const pages = {};
+  for (const name of ['article', 'channel', 'stale']) {
+    pages[name] = await ctx.newPage();
+    await pages[name].goto('https://example.test/' + name);
+  }
+  const keep = await ctx.newPage();
+  await keep.goto('https://example.test/keep-active');
+  for (const name of Object.keys(pages)) {
+    const tabId = await tabIdFor('example.test/' + name);
+    const res = await sw$((id) => chrome.tabs.get(id).then((t) => globalThis.__sleepingTabs.suspendManual(t)), tabId);
+    assert.equal(res.ok, true, name);
+    await pages[name].waitForURL(/suspended\.html\?/);
+  }
+  const image = (name) => new URL(pages[name].url()).searchParams.get('i');
+  assert.equal(image('article'), 'https://example.test/wide.png'); // relative og:image resolved
+  assert.equal(image('channel'), 'https://example.test/square.png');
+  assert.equal(image('stale'), null); // og:title belongs to another page
+
+  await pages.article.waitForFunction(() => document.body.classList.contains('preview'));
+  assert.equal(await pages.article.evaluate(() => document.body.classList.contains('contain')), false);
+  await pages.channel.waitForFunction(() => document.body.classList.contains('preview'));
+  assert.equal(await pages.channel.evaluate(() => document.body.classList.contains('contain')), true);
+  assert.equal(await pages.channel.isVisible('#play'), false);
+  await shot(pages.channel, 'preview-square');
+  await shot(pages.article, 'preview-wide');
+  await pages.stale.waitForSelector('#title');
+  assert.equal(await pages.stale.evaluate(() => document.body.classList.contains('plain')), true);
+  for (const p of Object.values(pages).concat(keep)) await p.close();
 });
 
 test('popup and options pages render', async () => {

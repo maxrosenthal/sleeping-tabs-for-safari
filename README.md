@@ -44,6 +44,9 @@ MIT licensed. No telemetry, no accounts, no server, no premium tier.
 - Shows the video thumbnail full-size, so sleeping videos stay recognisable in Tab Overview.
 - Handles autoplay and playlists that moved on to another video in a background tab.
 
+**Other sites**
+- Shows the page's own preview image, the one link previews use: a channel picture on YouTube channel pages, the photo of a news article. Pages without one get a plain card with title and favicon.
+
 **Control**
 - Toolbar popup: put this tab to sleep, put all other tabs to sleep, wake all tabs, never put this site to sleep.
 - Keyboard shortcuts: Option+Shift+S (sleep or wake this tab), Option+Shift+O (put other tabs to sleep), Option+Shift+W (wake all).
@@ -129,9 +132,11 @@ under a strict content security policy (no inline or remote script).
 
 Sleeping Tabs has no server and sends nothing anywhere. The addresses, titles and video
 positions of sleeping tabs are stored only on your Mac and are deleted when you wake or
-close the tab. Private-window tabs are never stored. The only third-party request is the
-YouTube thumbnail on sleeping YouTube tabs, loaded from `i.ytimg.com` without a referrer;
-turn off "Show the video thumbnail" in Settings to avoid it.
+close the tab. Private-window tabs are never stored. A sleeping tab loads two kinds of
+images, both without a referrer: the YouTube thumbnail from `i.ytimg.com` on video tabs, and
+on other tabs the preview image the page itself named, from wherever the page keeps it.
+Turn off "Show the video thumbnail" and "Show the page's preview image" in Settings to get
+a neutral card that loads nothing but the favicon.
 
 ## FAQ
 

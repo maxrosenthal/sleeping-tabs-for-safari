@@ -184,7 +184,7 @@ async function reconcile(tabs, { launch }) {
 /* ---------- in-page probe (runs in the tab, must be self-contained) ---------- */
 
 function pageProbe() {
-  const out = { href: location.href, title: document.title, favicon: '', playing: false, dirty: false, yt: null };
+  const out = { href: location.href, title: document.title, favicon: '', preview: null, playing: false, dirty: false, yt: null };
   try {
     const icons = Array.from(document.querySelectorAll('link[rel~="icon"]'));
     const isSvg = (l) => /svg/i.test(l.type || '') || /\.svg(\?|$)/i.test(l.href);
@@ -193,6 +193,22 @@ function pageProbe() {
       icons.find((l) => !isSvg(l)) ||
       icons[0];
     out.favicon = pick ? pick.href : new URL('/favicon.ico', location.href).href;
+  } catch (e) { /* ignore */ }
+
+  // The page's own preview image (what link previews show), plus the og:title it belongs to.
+  try {
+    const content = (sel) => {
+      const m = document.querySelector(sel);
+      return m ? (m.getAttribute('content') || '').trim() : '';
+    };
+    const image =
+      content('meta[property="og:image:secure_url"]') || content('meta[property="og:image"]') ||
+      content('meta[property="og:image:url"]') || content('meta[name="twitter:image"]') ||
+      content('meta[property="twitter:image"]') || content('meta[name="twitter:image:src"]');
+    out.preview = {
+      image: image && image.length <= 4096 ? new URL(image, location.href).href : '',
+      title: (content('meta[property="og:title"]') || content('meta[name="twitter:title"]')).slice(0, 300),
+    };
   } catch (e) { /* ignore */ }
 
   out.playing = Array.from(document.querySelectorAll('video, audio')).some(
@@ -354,6 +370,7 @@ async function suspendTab(tab, probe) {
       url: href,
       title: resolved.title || href,
       favicon: (probe && probe.favicon) || tab.favIconUrl || '',
+      image: yt || !probe ? '' : C.pickPreviewImage(probe.preview, href, resolved.title),
       position,
       duration,
       channel,

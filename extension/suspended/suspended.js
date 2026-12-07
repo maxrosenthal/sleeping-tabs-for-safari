@@ -75,6 +75,31 @@
     img.src = maxres;
   }
 
+  // The page's own preview image. Shown only once it has loaded and is big enough, so a
+  // missing or tiny image leaves the plain card. Images far from the usual 1.91:1 link
+  // preview shape (channel pictures, logos) are shown whole over a blurred copy.
+  function showPreview(value) {
+    const src = C.safeImageSrc(value);
+    if (!src) return;
+    const img = $('thumb-img');
+    img.addEventListener('load', () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w < 200 || h < 100) return;
+      const ratio = w / h;
+      if (ratio < 1.5 || ratio > 2.2) {
+        document.body.classList.add('contain');
+        try {
+          const bg = $('thumb-bg');
+          bg.getContext('2d').drawImage(img, 0, 0, bg.width, bg.height);
+        } catch (e) { /* the black background stays */ }
+      }
+      document.body.classList.remove('plain');
+      document.body.classList.add('thumb', 'preview');
+    }, { once: true });
+    img.src = src;
+  }
+
   function render() {
     document.title = (settings.titlePrefix ? settings.titlePrefix + ' ' : '') + (info.title || info.url);
     const yt = C.parseYouTube(info.url);
@@ -96,6 +121,7 @@
       }
     }
     if (yt && settings.youtubeThumbnails) showThumbnail(yt.id);
+    else if (!yt && info.image && settings.pagePreviews) showPreview(info.image);
     applyFavicon();
   }
 
