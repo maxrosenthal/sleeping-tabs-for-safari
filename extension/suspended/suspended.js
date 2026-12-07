@@ -27,7 +27,8 @@
     location.replace(target); // replaces the placeholder in session history
   }
 
-  function setFavicon(href) {
+  function setFavicon(value) {
+    const href = C.safeImageSrc(value);
     if (!href) return;
     const icon = $('site-icon');
     icon.onerror = () => {
