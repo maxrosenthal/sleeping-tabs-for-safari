@@ -50,7 +50,7 @@
       <h2>YouTube</h2>
       <label class="check"><input type="checkbox" id="youtubeSavePosition"> Resume videos where I left off (positions under 10 s are ignored)</label>
       <label class="check"><input type="checkbox" id="youtubeThumbnails"> Show the video thumbnail on sleeping tabs
-        <small>Loads the image from i.ytimg.com. Apart from the site favicon, this is the only thing a sleeping tab loads from the network. Turn it off for a neutral card.</small></label>
+        <small>Loads the image from i.ytimg.com. Turn it off for a neutral card.</small></label>
     </section>
 
     <section>
@@ -60,6 +60,8 @@
         <input type="text" id="titlePrefix" maxlength="4" placeholder="none" class="short">
         <small>Optional character shown before the title of sleeping tabs, for example <code>💤</code>.</small>
       </label>
+      <label class="check"><input type="checkbox" id="pagePreviews"> Show the page's preview image on sleeping tabs
+        <small>The picture a site provides for link previews, such as a channel picture or an article photo. It is loaded from that site when the sleeping tab is shown. Turn it off for a neutral card.</small></label>
       <label class="check"><input type="checkbox" id="dimFavicon"> Dim the favicon of sleeping tabs (when the site allows it)</label>
       <label class="check"><input type="checkbox" id="wakeOnFocus"> Wake a sleeping tab as soon as I switch to it
         <small>Off by default, so you can click through sleeping tabs without loading each one.</small></label>

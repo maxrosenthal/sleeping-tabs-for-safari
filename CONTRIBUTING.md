@@ -6,7 +6,7 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 These are what the project promises its users, so changes need to keep them:
 
-- No network requests from the extension, apart from the optional YouTube thumbnail.
+- No network requests from the extension, apart from the optional images on sleeping tabs (YouTube thumbnail, the page's own preview image) and the favicon.
 - No analytics, telemetry, accounts or remote code.
 - No new permissions unless there is no other way, with the reason added to the README.
 - Plain HTML, CSS and JavaScript in `extension/`: no frameworks and no build step, so the folder can be loaded into Safari as it is.

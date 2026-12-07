@@ -44,6 +44,9 @@ MIT licensed. No telemetry, no accounts, no server, no premium tier.
 - Shows the video thumbnail full-size, so sleeping videos stay recognisable in Tab Overview.
 - Handles autoplay and playlists that moved on to another video in a background tab.
 
+**Other sites**
+- Shows the page's own preview image, the one link previews use: a channel picture on YouTube channel pages, the photo of a news article. Pages without one get a plain card with title and favicon.
+
 **Control**
 - Toolbar popup: put this tab to sleep, put all other tabs to sleep, wake all tabs, never put this site to sleep.
 - Keyboard shortcuts: Option+Shift+S (sleep or wake this tab), Option+Shift+O (put other tabs to sleep), Option+Shift+W (wake all).
@@ -89,7 +92,11 @@ This is the way to avoid "Allow unsigned extensions" today: a build signed with 
 2. Download or clone this repository and double-click `Open in Xcode.command` in Finder. It creates the Xcode project and opens it.
 3. Select each of the two targets, set Signing & Capabilities > Team to your account, choose "My Mac" and press Run.
 4. In Safari > Settings > Extensions, tick Sleeping Tabs for Safari and allow it on all websites.
- From the command line, `scripts/build-safari.sh` does the same; see the comments at the top of the script for signing options.
+5. To keep the app, use Product > Show Build Folder in Finder and copy `Products/Debug/Sleeping Tabs for Safari.app` to Applications. If you downloaded a release before, move that copy to the Trash so Safari does not list the extension twice.
+
+If Xcode stops with "Embedded binary's bundle identifier is not prefixed with the parent app's bundle identifier", the two targets' identifiers no longer match. Under Build Settings > Product Bundle Identifier (expand it to see Debug and Release), the extension's identifier must be the app's plus `.Extension`, for example `io.github.yourname.SleepingTabs` and `io.github.yourname.SleepingTabs.Extension`. Change the same value in `ViewController.swift`, then use Product > Clean Build Folder and Run again.
+
+From the command line, `scripts/build-safari.sh` does the same; see the comments at the top of the script for signing options.
 
 ## How it works
 
@@ -129,9 +136,11 @@ under a strict content security policy (no inline or remote script).
 
 Sleeping Tabs has no server and sends nothing anywhere. The addresses, titles and video
 positions of sleeping tabs are stored only on your Mac and are deleted when you wake or
-close the tab. Private-window tabs are never stored. The only third-party request is the
-YouTube thumbnail on sleeping YouTube tabs, loaded from `i.ytimg.com` without a referrer;
-turn off "Show the video thumbnail" in Settings to avoid it.
+close the tab. Private-window tabs are never stored. A sleeping tab loads two kinds of
+images, both without a referrer: the YouTube thumbnail from `i.ytimg.com` on video tabs, and
+on other tabs the preview image the page itself named, from wherever the page keeps it.
+Turn off "Show the video thumbnail" and "Show the page's preview image" in Settings to get
+a neutral card that loads nothing but the favicon.
 
 ## FAQ
 

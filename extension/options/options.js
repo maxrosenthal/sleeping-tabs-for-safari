@@ -6,7 +6,7 @@
   const local = api.storage.local;
 
   const CHECKS = ['skipPinned', 'skipAudible', 'skipDirtyForms', 'suspendUninspectable',
-    'youtubeSavePosition', 'youtubeThumbnails', 'dimFavicon', 'wakeOnFocus'];
+    'youtubeSavePosition', 'youtubeThumbnails', 'pagePreviews', 'dimFavicon', 'wakeOnFocus'];
 
   let savedTimer = null;
   function flashSaved() {

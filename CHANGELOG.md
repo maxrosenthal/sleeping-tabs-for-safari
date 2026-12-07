@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sleeping tabs of other sites show the page's own preview image (`og:image`), for example the channel picture on YouTube channel pages or an article's photo. Square images and logos are shown whole over a blurred backdrop. Can be turned off in Settings.
+
 ## 0.1.1
 
 - The placeholder page now validates the favicon and the wake address from its query string before using them (only http(s) addresses, plus raster data URLs for the dimmed favicon). Found by CodeQL code scanning.
