@@ -14,8 +14,8 @@ jobs:
     name: Unit and smoke tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -24,16 +24,19 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:smoke
 
+  # Pull requests only get the Linux job. The macOS build runs after merging to main, or by
+  # hand from Actions > CI > Run workflow.
   safari-build:
     name: Safari app build (unsigned)
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build
         run: scripts/build-safari.sh
       - name: Package
         run: ditto -c -k --keepParent "build/Sleeping Tabs for Safari.app" SleepingTabs-macOS.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SleepingTabs-macOS
           path: SleepingTabs-macOS.zip
