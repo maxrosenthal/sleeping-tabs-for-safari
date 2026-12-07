@@ -111,3 +111,34 @@ test('wakeUrl only returns http(s) addresses', () => {
   assert.equal(C.wakeUrl(null), null);
   assert.equal(C.wakeUrl({ url: 'https://example.com/', position: 0 }), 'https://example.com/');
 });
+
+test('preview image survives the round trip, unsafe ones are dropped', () => {
+  const info = { url: 'https://example.com/a', title: 'A', image: 'https://cdn.example.com/og.jpg' };
+  assert.equal(C.parseSuspendedUrl(C.buildSuspendedUrl(SAFARI_A, info)).image, info.image);
+  const bad = C.buildSuspendedUrl(SAFARI_A, { ...info, image: 'javascript:alert(1)' });
+  assert.equal(new URL(bad).searchParams.get('i'), null);
+  const page = SAFARI_A + 'suspended/suspended.html?u=' + encodeURIComponent('https://example.com/') + '&i=';
+  assert.equal(C.parseSuspendedUrl(page + encodeURIComponent('data:text/html,x')).image, '');
+  assert.equal(C.parseSuspendedUrl(page + encodeURIComponent('data:image/png;base64,iVBORw0KGgo=')).image, '');
+  assert.equal(C.parseSuspendedUrl(SAFARI_A + 'suspended/suspended.html?u=https%3A%2F%2Fa.b%2F').image, '');
+});
+
+test('pickPreviewImage', () => {
+  const meta = (image, title) => ({ image, title });
+  assert.equal(C.pickPreviewImage(meta('https://e.com/og.jpg', 'Big news'), 'https://e.com/a', 'Big news - Example Times'), 'https://e.com/og.jpg');
+  assert.equal(C.pickPreviewImage(meta('https://e.com/og.jpg', ''), 'https://e.com/a', 'Anything'), 'https://e.com/og.jpg');
+  // YouTube channel page; the title count prefix "(3) " is ignored.
+  assert.equal(C.pickPreviewImage(meta('https://yt3.ggpht.com/avatar=s900', 'Spiel und Zeug'),
+    'https://www.youtube.com/@spielundzeug', '(3) Spiel und Zeug - YouTube'), 'https://yt3.ggpht.com/avatar=s900');
+  // Stale meta tags from the previous page of a single-page app.
+  assert.equal(C.pickPreviewImage(meta('https://e.com/old.jpg', 'Old page'), 'https://e.com/new', 'New page'), '');
+  // Videos use the real thumbnail; the generic YouTube logo is skipped.
+  assert.equal(C.pickPreviewImage(meta('https://i.ytimg.com/vi/x/maxresdefault.jpg', 'V'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'V - YouTube'), '');
+  assert.equal(C.pickPreviewImage(meta('https://www.youtube.com/img/desktop/yt_1200.png', 'YouTube'),
+    'https://www.youtube.com/results?search_query=x', 'x - YouTube'), '');
+  // Unsafe or missing.
+  assert.equal(C.pickPreviewImage(meta('javascript:alert(1)', ''), 'https://e.com/', 'T'), '');
+  assert.equal(C.pickPreviewImage(meta('data:image/png;base64,iVBORw0KGgo=', ''), 'https://e.com/', 'T'), '');
+  assert.equal(C.pickPreviewImage(null, 'https://e.com/', 'T'), '');
+  assert.equal(C.pickPreviewImage(meta('https://e.com/' + 'a'.repeat(3000), ''), 'https://e.com/', 'T'), '');
+});
