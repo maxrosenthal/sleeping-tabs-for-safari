@@ -1,0 +1,64 @@
+# Builds Sleeping Tabs on GitHub's macOS runners and creates a DRAFT release with the files
+# attached. Start it either way:
+#   - on GitHub: Actions > Release > Run workflow (uses "version" from extension/manifest.json)
+#   - or push a tag like v0.2.0 that matches that version
+# Then review the draft under Releases and click "Publish release".
+#
+# The app is ad hoc signed on a clean runner: no personal signing identity, team ID or
+# local paths end up in the release.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Work out the version
+        id: version
+        run: |
+          v="$(node -p "require('./extension/manifest.json').version")"
+          pkg="$(node -p "require('./package.json').version")"
+          [[ "$v" == "$pkg" ]] || { echo "manifest.json ($v) and package.json ($pkg) versions differ"; exit 1; }
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$v" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $v"; exit 1
+          fi
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "A release v$v already exists. Bump the version first."; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - run: npm test
+
+      - name: Build the Safari app (ad hoc signed)
+        run: scripts/build-safari.sh
+
+      - name: Package
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          mkdir dist
+          ditto -c -k --keepParent "build/Sleeping Tabs for Safari.app" "dist/SleepingTabs-$v-macOS.zip"
+          ditto -c -k --keepParent extension "dist/SleepingTabs-$v-extension.zip"
+          (cd dist && shasum -a 256 *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          gh release create "v$v" dist/* --draft --target "$GITHUB_SHA" \
+            --generate-notes --title "Sleeping Tabs $v"

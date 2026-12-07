@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sleeping Tabs</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon-32.png" width="20" height="20" alt="">
+    <strong>Sleeping Tabs</strong>
+    <span id="status" class="pill"></span>
+  </header>
+
+  <section class="group">
+    <button id="suspend-tab" type="button">Put this tab to sleep</button>
+    <button id="suspend-others" type="button">Put other tabs in this window to sleep</button>
+    <button id="wake-window" type="button">Wake all tabs in this window</button>
+  </section>
+
+  <section class="group">
+    <label class="toggle" id="site-row">
+      <input type="checkbox" id="site-toggle">
+      <span>Never put <b id="site-host">this site</b> to sleep</span>
+    </label>
+  </section>
+
+  <section class="group">
+    <div class="row">
+      <button id="pause-hour" type="button">Pause 1 hour</button>
+      <button id="pause-relaunch" type="button">Pause until relaunch</button>
+    </div>
+    <button id="resume" type="button" hidden>Resume automatic sleep</button>
+  </section>
+
+  <section class="group" id="lost" hidden>
+    <p id="lost-text"></p>
+    <div class="row">
+      <button id="reopen-lost" type="button">Reopen</button>
+      <button id="dismiss-lost" type="button">Dismiss</button>
+    </div>
+  </section>
+
+  <footer>
+    <span id="counts"></span>
+    <a href="#" id="open-settings">Settings</a>
+  </footer>
+  <script src="../lib/compat.js"></script>
+  <script src="../lib/core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

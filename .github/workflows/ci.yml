@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit and smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm test
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:smoke
+
+  safari-build:
+    name: Safari app build (unsigned)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: scripts/build-safari.sh
+      - name: Package
+        run: ditto -c -k --keepParent "build/Sleeping Tabs for Safari.app" SleepingTabs-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SleepingTabs-macOS
+          path: SleepingTabs-macOS.zip
+          retention-days: 7
