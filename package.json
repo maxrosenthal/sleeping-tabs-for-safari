@@ -1,6 +1,6 @@
 {
   "name": "sleeping-tabs-for-safari",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Free, open-source tab suspender for Safari on macOS. Frees memory of idle tabs, keeps YouTube thumbnails and resume position.",
   "keywords": [
