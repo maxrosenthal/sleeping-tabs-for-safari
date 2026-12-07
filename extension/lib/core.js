@@ -72,6 +72,22 @@
     return !!u && (u.protocol === 'http:' || u.protocol === 'https:');
   }
 
+  // Returns `value` if it is an absolute http(s) URL, else ''. Use this for every address taken
+  // from the placeholder's query string before it reaches the DOM or a navigation.
+  function safeHttpUrl(value) {
+    return isHttpUrl(value) ? value : '';
+  }
+
+  // Raster data URLs made by pageFaviconData() (no SVG: it can carry markup).
+  const IMAGE_DATA_URL = /^data:image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+  // Returns `value` if it is safe as an <img>/<link rel=icon> source, else ''.
+  function safeImageSrc(value) {
+    if (typeof value !== 'string') return '';
+    if (value.startsWith('data:')) return value.length <= 262144 && IMAGE_DATA_URL.test(value) ? value : '';
+    return value.length <= MAX_FAVICON_URL_LENGTH ? safeHttpUrl(value) : '';
+  }
+
   function hostOf(value) {
     const u = typeof value === 'string' ? tryUrl(value) : null;
     return u && (u.protocol === 'http:' || u.protocol === 'https:') ? u.hostname.toLowerCase() : '';
@@ -114,15 +130,15 @@
     if (!u || !EXTENSION_SCHEMES.includes(u.protocol)) return null;
     if (u.pathname !== SUSPENDED_PATH) return null;
     const sp = u.searchParams;
-    const target = sp.get('u');
-    const valid = isHttpUrl(target);
+    const target = safeHttpUrl(sp.get('u'));
+    const valid = target !== '';
     const origin = originOf(u);
     return {
       origin,
       base: origin + '/',
       url: valid ? target : null,
       title: sp.get('t') || '',
-      favicon: sp.get('f') || '',
+      favicon: safeHttpUrl(safeImageSrc(sp.get('f'))), // only http(s), never data: or javascript:
       position: num(sp.get('p')),
       duration: num(sp.get('d')),
       channel: sp.get('c') || '',
@@ -269,12 +285,13 @@
 
   // The URL a placeholder navigates back to.
   function wakeUrl(info, settings) {
-    if (!info || !isHttpUrl(info.url)) return null;
+    const url = safeHttpUrl(info && info.url);
+    if (!url) return null;
     const s = settings || DEFAULT_SETTINGS;
     if (s.youtubeSavePosition && info.position >= MIN_RESUME_SECONDS) {
-      return withTimestamp(info.url, info.position);
+      return safeHttpUrl(withTimestamp(url, info.position)) || null;
     }
-    return info.url;
+    return url;
   }
 
   /* ---------- allow-list ---------- */
@@ -458,6 +475,8 @@
     DEFAULT_SETTINGS,
     normalizeSettings,
     isHttpUrl,
+    safeHttpUrl,
+    safeImageSrc,
     hostOf,
     buildSuspendedUrl,
     parseSuspendedUrl,
