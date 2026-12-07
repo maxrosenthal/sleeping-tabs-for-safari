@@ -24,11 +24,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:smoke
 
-  # Pull requests only get the Linux job. The macOS build runs after merging to main, or by
-  # hand from Actions > CI > Run workflow.
+  # The release workflow builds the app for every release, so this check of the build only
+  # runs by hand: Actions > CI > Run workflow.
   safari-build:
     name: Safari app build (unsigned)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
