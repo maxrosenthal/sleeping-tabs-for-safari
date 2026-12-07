@@ -84,3 +84,30 @@ test('isHttpUrl and hostOf', () => {
   assert.equal(C.hostOf('https://WWW.Example.com:8443/x'), 'www.example.com');
   assert.equal(C.hostOf('about:blank'), '');
 });
+
+test('parseSuspendedUrl drops unsafe favicons', () => {
+  const page = SAFARI_A + 'suspended/suspended.html?u=' + encodeURIComponent('https://example.com/') + '&f=';
+  for (const bad of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>',
+    'data:image/svg+xml,<svg onload=alert(1)>', 'file:///etc/passwd', '//evil.example/x.png', 'x'.repeat(10)]) {
+    assert.equal(C.parseSuspendedUrl(page + encodeURIComponent(bad)).favicon, '', bad);
+  }
+  const ok = 'https://example.com/favicon.ico';
+  assert.equal(C.parseSuspendedUrl(page + encodeURIComponent(ok)).favicon, ok);
+  assert.equal(C.parseSuspendedUrl(page + encodeURIComponent('https://e.com/' + 'a'.repeat(3000))).favicon, '');
+});
+
+test('safeImageSrc accepts http(s) and raster data URLs only', () => {
+  assert.equal(C.safeImageSrc('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(C.safeImageSrc('https://example.com/a.png'), 'https://example.com/a.png');
+  assert.equal(C.safeImageSrc('data:image/svg+xml;base64,PHN2Zz4='), '');
+  assert.equal(C.safeImageSrc('data:image/png;base64,abc"><script>'), '');
+  assert.equal(C.safeImageSrc('javascript:alert(1)'), '');
+  assert.equal(C.safeImageSrc(null), '');
+});
+
+test('wakeUrl only returns http(s) addresses', () => {
+  assert.equal(C.wakeUrl({ url: 'javascript:alert(1)', position: 0 }), null);
+  assert.equal(C.wakeUrl({ url: 'data:text/html,hi', position: 0 }), null);
+  assert.equal(C.wakeUrl(null), null);
+  assert.equal(C.wakeUrl({ url: 'https://example.com/', position: 0 }), 'https://example.com/');
+});

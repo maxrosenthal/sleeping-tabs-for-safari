@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## Unreleased
+
+- The placeholder page now validates the favicon and the wake address from its query string before using them (only http(s) addresses, plus raster data URLs for the dimmed favicon). Found by CodeQL code scanning.
+
+## 0.1.0
 
 First public version.
 
