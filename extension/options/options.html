@@ -71,11 +71,14 @@
     <section id="recovery">
       <h2>Recovery</h2>
       <p class="muted" id="lost-empty">No lost tabs. Sleeping tabs that were closed together with their window, or that Safari could not restore after a relaunch, appear here for 14 days.</p>
-      <ul id="lost-list"></ul>
+      <ul id="lost-list" class="tab-list"></ul>
       <div class="row" id="lost-actions" hidden>
         <button type="button" id="reopen-all">Reopen all</button>
         <button type="button" id="dismiss-all">Dismiss all</button>
       </div>
+      <h3>Recently closed</h3>
+      <p class="muted" id="closed-empty">Sleeping tabs you close are kept here for a day. Option+Shift+T reopens the last one.</p>
+      <ul id="closed-list" class="tab-list"></ul>
     </section>
 
     <section>

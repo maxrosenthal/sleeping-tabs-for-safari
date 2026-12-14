@@ -18,6 +18,9 @@ const TICK_MINUTES = 1;
 const PROBE_TIMEOUT_MS = 4000;
 const FAVICON_TIMEOUT_MS = 2500;
 const LOST_TTL_MS = 14 * 24 * 3600 * 1000;
+// Sleeping tabs closed one by one are kept this long, so they can be reopened.
+const CLOSED_TTL_MS = 24 * 3600 * 1000;
+const CLOSED_MAX = 30;
 const IN_FLIGHT_GRACE_MS = 30 * 1000;
 const FAVICON_CACHE_MAX = 300;
 const CONCURRENCY = 4;
@@ -148,7 +151,7 @@ async function reconcile(tabs, { launch }) {
   let plan = null;
   await updateRegistry((reg) => {
     const entries = Object.values(reg).filter(
-      (e) => e && (launch || e.lost || now - (e.suspendedAt || 0) > IN_FLIGHT_GRACE_MS),
+      (e) => e && !e.closed && (launch || e.lost || now - (e.suspendedAt || 0) > IN_FLIGHT_GRACE_MS),
     );
     plan = C.planRecovery(tabs, entries, BASE, { launch });
     for (const r of plan.rebinds) {
@@ -165,6 +168,7 @@ async function reconcile(tabs, { launch }) {
     for (const [k, e] of Object.entries(reg)) {
       if (!e || (e.lost && now - (e.lostAt || 0) > LOST_TTL_MS)) delete reg[k];
     }
+    pruneClosed(reg, now);
   });
   for (const r of plan.rewrites.concat(plan.restores)) {
     await api.tabs.update(r.tabId, { url: r.url }).catch(() => {});
@@ -621,6 +625,63 @@ async function reopenLost(keys) {
   return { ok: true, reopened: lost.length };
 }
 
+function pruneClosed(reg, now) {
+  const closed = Object.values(reg).filter((e) => e && e.closed).sort((a, b) => b.closedAt - a.closedAt);
+  closed.forEach((e, i) => {
+    if (i >= CLOSED_MAX || now - (e.closedAt || 0) > CLOSED_TTL_MS) delete reg[e.key];
+  });
+}
+
+// Reopens recently closed sleeping tabs (the newest one when no keys are given), next to
+// where they were if that window is still open.
+async function reopenClosed(keys) {
+  const { registry } = await local.get('registry');
+  let picked = Object.values(registry || {})
+    .filter((e) => e.closed && (!keys || keys.includes(e.key)))
+    .sort((a, b) => b.closedAt - a.closedAt);
+  if (!keys) picked = picked.slice(0, 1);
+  for (const e of picked) {
+    const props = { url: C.buildSuspendedUrl(BASE, e), active: !keys || picked.length === 1 };
+    const win = typeof e.windowId === 'number' ? await api.windows.get(e.windowId).catch(() => null) : null;
+    if (win) {
+      props.windowId = e.windowId;
+      if (typeof e.index === 'number') props.index = e.index;
+    }
+    const tab = await api.tabs.create(props).catch(() => api.tabs.create({ url: props.url, active: props.active }));
+    await updateRegistry((reg) => {
+      if (reg[e.key]) {
+        Object.assign(reg[e.key], { closed: false, closedAt: null, tabId: tab.id, windowId: tab.windowId, index: tab.index });
+      }
+    });
+  }
+  return { ok: true, reopened: picked.length };
+}
+
+// Safari's own "Reopen closed tab" (Cmd+Shift+T, Undo Close Tab): give the tab its
+// sleeping page back if it came back blank or without its query string.
+async function checkReopened(tab) {
+  const { registry } = await local.get('registry');
+  const entry = C.findReopened(tab, Object.values(registry || {}), Date.now());
+  if (!entry) return;
+  await updateRegistry((reg) => {
+    const e = reg[entry.key];
+    if (e) Object.assign(e, { closed: false, closedAt: null, shown: true, tabId: tab.id, windowId: tab.windowId, index: tab.index });
+  });
+  const url = C.buildSuspendedUrl(BASE, entry);
+  const info = C.parseSuspendedUrl(tab.url);
+  if (!info || !info.hasPayload) {
+    await api.tabs.update(tab.id, { url }).catch(() => {});
+    return;
+  }
+  // The address is right, but the page may not have loaded. Ask it, and load it if not.
+  await sleep(1500);
+  let alive = false;
+  try {
+    alive = (await api.runtime.sendMessage({ type: 'ping', tabIds: [tab.id] })) === true;
+  } catch (e) { /* no page answered */ }
+  if (!alive) await api.tabs.update(tab.id, { url }).catch(() => {});
+}
+
 async function dismissLost(keys) {
   await updateRegistry((reg) => {
     for (const [k, e] of Object.entries(reg)) if (e.lost && (!keys || keys.includes(k))) delete reg[k];
@@ -639,6 +700,10 @@ async function status({ tabId, windowId }) {
   const lost = Object.values(data.registry || {})
     .filter((e) => e.lost)
     .map((e) => ({ key: e.key, title: e.title, url: e.url, lostAt: e.lostAt }));
+  const closed = Object.values(data.registry || {})
+    .filter((e) => e.closed)
+    .sort((a, b) => b.closedAt - a.closedAt)
+    .map((e) => ({ key: e.key, title: e.title, url: e.url, closedAt: e.closedAt }));
   return {
     paused: C.isPaused(state, now),
     pausedUntil: state.pausedUntil > now ? state.pausedUntil : null,
@@ -656,6 +721,7 @@ async function status({ tabId, windowId }) {
       suspended: windowTabs.filter((t) => C.isSuspendedUrl(t.url)).length,
     },
     lost,
+    closed,
     meta: data.meta || null,
     base: BASE,
   };
@@ -664,7 +730,7 @@ async function status({ tabId, windowId }) {
 async function lookup(tab) {
   if (!tab) return null;
   const { registry } = await local.get('registry');
-  const entry = Object.values(registry || {}).find((e) => e.tabId === tab.id && !e.lost);
+  const entry = Object.values(registry || {}).find((e) => e.tabId === tab.id && !e.lost && !e.closed);
   return entry ? { url: C.buildSuspendedUrl(BASE, entry) } : null;
 }
 
@@ -755,7 +821,12 @@ if (api.windows && api.windows.onFocusChanged) {
   );
 }
 
-api.tabs.onCreated.addListener((tab) => handle(() => stamp([tab.id])));
+api.tabs.onCreated.addListener((tab) =>
+  handle(async () => {
+    await stamp([tab.id]);
+    await checkReopened(tab);
+  }),
+);
 
 api.tabs.onRemoved.addListener((tabId, removeInfo) =>
   handle(async () => {
@@ -770,8 +841,11 @@ api.tabs.onRemoved.addListener((tabId, removeInfo) =>
         if (e.tabId !== tabId || e.lost) continue;
         // A window closing (or the browser quitting) keeps the entry so it can be reopened.
         if (closing) Object.assign(e, { lost: true, lostAt: Date.now(), tabId: null });
+        // A single closed tab is kept for a day as "recently closed".
+        else if (e.shown) Object.assign(e, { closed: true, closedAt: Date.now(), tabId: null });
         else delete reg[k];
       }
+      pruneClosed(reg, Date.now());
     });
   }),
 );
@@ -788,10 +862,12 @@ if (api.tabs.onReplaced) {
 }
 
 api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (!changeInfo.url && changeInfo.status !== 'complete') return;
+  const blank = !tab.url || /^about:blank$/i.test(tab.url);
+  if (!changeInfo.url && changeInfo.status !== 'complete' && !(blank && changeInfo.title)) return;
   handle(async () => {
     const url = changeInfo.url || tab.url;
     const info = C.parseSuspendedUrl(url);
+    if (blank || (info && changeInfo.url)) await checkReopened({ ...tab, url });
     if (info) {
       const rewritten = C.rewriteToCurrentBase(url, BASE);
       if (rewritten) {
@@ -831,6 +907,8 @@ if (api.commands && api.commands.onCommand) {
         await suspendOthers(tab.windowId);
       } else if (command === 'wake-window') {
         await wakeWindow(tab.windowId);
+      } else if (command === 'reopen-closed') {
+        await reopenClosed();
       } else if (command === 'toggle-site') {
         await toggleSite(tab.url);
       } else if (command === 'pause-hour') {
@@ -862,6 +940,8 @@ async function onMessage(msg, sender) {
       return reopenLost(msg.keys);
     case 'dismiss-lost':
       return dismissLost(msg.keys);
+    case 'reopen-closed':
+      return reopenClosed(msg.keys);
     case 'lookup':
       return lookup(sender && sender.tab);
     case 'resume-video':
@@ -891,4 +971,4 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 boot().catch((e) => console.warn('[Sleeping Tabs] boot', e));
 
 // Test hook for the Chromium smoke test (harmless in production).
-globalThis.__sleepingTabs = { tick, suspendManual, wakeTabs, reconcile, onNewLaunch, BASE };
+globalThis.__sleepingTabs = { tick, suspendManual, wakeTabs, reconcile, onNewLaunch, reopenClosed, BASE };

@@ -40,6 +40,16 @@
     $('pause-hour').parentElement.hidden = status.paused;
     $('resume').hidden = !status.paused;
 
+    // The last sleeping tab closed in the past hour, for "oops, closed the wrong tab".
+    const last = (status.closed || [])[0];
+    const recent = last && Date.now() - last.closedAt < 3600 * 1000;
+    $('closed').hidden = !recent;
+    if (recent) {
+      const title = last.title || last.url;
+      $('reopen-closed').textContent = 'Reopen: ' + (title.length > 34 ? title.slice(0, 33) + '...' : title);
+      $('reopen-closed').title = 'Reopen the last closed sleeping tab (Option+Shift+T)';
+    }
+
     const lost = status.lost || [];
     $('lost').hidden = lost.length === 0;
     $('lost-text').textContent = lost.length === 1
@@ -68,6 +78,7 @@
   $('pause-hour').addEventListener('click', () => act({ type: 'pause', mode: 'hour' }));
   $('pause-relaunch').addEventListener('click', () => act({ type: 'pause', mode: 'relaunch' }));
   $('resume').addEventListener('click', () => act({ type: 'pause', mode: 'off' }));
+  $('reopen-closed').addEventListener('click', () => act({ type: 'reopen-closed' }, true));
   $('reopen-lost').addEventListener('click', () => act({ type: 'reopen-lost' }));
   $('dismiss-lost').addEventListener('click', () => act({ type: 'dismiss-lost' }));
   $('open-settings').addEventListener('click', (e) => {

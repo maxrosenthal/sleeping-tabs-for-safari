@@ -118,3 +118,28 @@ test('randomKey is 16 hex chars', () => {
   assert.match(C.randomKey(), /^[0-9a-f]{16}$/);
   assert.notEqual(C.randomKey(), C.randomKey());
 });
+
+test('findReopened: recognises a closed sleeping tab that Safari reopened', () => {
+  const now = 1_000_000_000;
+  const base = 'safari-web-extension://abc/';
+  const a = { key: 'a', url: 'https://example.com/a', title: 'Article A', closed: true, closedAt: now - 60000 };
+  const b = { key: 'b', url: 'https://example.com/b', title: 'Article B', closed: true, closedAt: now - 30000 };
+  const old = { key: 'c', url: 'https://example.com/c', title: 'Old one', closed: true, closedAt: now - 3600000 };
+  const open = { key: 'd', url: 'https://example.com/d', title: 'Open one', closed: false };
+  const entries = [a, b, old, open];
+
+  // Placeholder URL with its key, or with payload but no key.
+  assert.equal(C.findReopened({ url: C.buildSuspendedUrl(base, a) }, entries, now), a);
+  assert.equal(C.findReopened({ url: C.buildSuspendedUrl(base, { url: b.url, title: 'x' }) }, entries, now), b);
+  // Blank tab that kept only the title (with or without a title prefix).
+  assert.equal(C.findReopened({ url: '', title: 'Article A' }, entries, now), a);
+  assert.equal(C.findReopened({ url: 'about:blank', title: 'z Article B' }, entries, now), b);
+  // Placeholder without its query string: matched by title.
+  assert.equal(C.findReopened({ url: base + 'suspended/suspended.html', title: 'Article B' }, entries, now), b);
+  // Not matched: too old, still open, a real page, unknown title, nothing closed.
+  assert.equal(C.findReopened({ url: '', title: 'Old one' }, entries, now), null);
+  assert.equal(C.findReopened({ url: '', title: 'Open one' }, entries, now), null);
+  assert.equal(C.findReopened({ url: 'https://example.com/a', title: 'Article A' }, entries, now), null);
+  assert.equal(C.findReopened({ url: '', title: 'Something else' }, entries, now), null);
+  assert.equal(C.findReopened({ url: '', title: 'Article A' }, [open], now), null);
+});

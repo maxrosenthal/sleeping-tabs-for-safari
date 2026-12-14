@@ -53,8 +53,9 @@ MIT licensed. No telemetry, no accounts, no server, no premium tier.
 - Shows the page's own preview image, the one link previews use: a channel picture on YouTube channel pages, the photo of a news article. Pages without one get a plain card with title and favicon.
 
 **Control**
-- Toolbar popup: put this tab to sleep, put all other tabs to sleep, wake all tabs, never put this site to sleep.
-- Keyboard shortcuts: Option+Shift+S (sleep or wake this tab), Option+Shift+O (put other tabs to sleep), Option+Shift+W (wake all).
+- Toolbar popup: put this tab to sleep, put all other tabs to sleep, wake all tabs, never put this site to sleep, reopen the sleeping tab you just closed.
+- Keyboard shortcuts: Option+Shift+S (sleep or wake this tab), Option+Shift+O (put other tabs to sleep), Option+Shift+W (wake all), Option+Shift+T (reopen the last closed sleeping tab).
+- Closed a sleeping tab by mistake? Safari's own Reopen Closed Tab brings it back, and if Safari restores it blank, Sleeping Tabs fills it in again. Closed sleeping tabs are also listed for a day under Settings > Recovery.
 - Click, Enter or Space wakes a tab. Switching to a tab does not, so you can browse sleeping tabs without loading each one.
 
 **Survives a Safari relaunch.** Sleeping tabs keep working after you quit and reopen Safari (see [How it works](#how-it-works)).
