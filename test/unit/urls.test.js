@@ -142,3 +142,60 @@ test('pickPreviewImage', () => {
   assert.equal(C.pickPreviewImage(null, 'https://e.com/', 'T'), '');
   assert.equal(C.pickPreviewImage(meta('https://e.com/' + 'a'.repeat(3000), ''), 'https://e.com/', 'T'), '');
 });
+
+test('titlesMatch allows site names and channels around the same title', () => {
+  assert.equal(C.titlesMatch('LegalEagle — Trump Hijacks TikTok Settlement', 'Trump Hijacks TikTok Settlement | Nebula'), true);
+  assert.equal(C.titlesMatch('Big news', 'Big news - Example Times'), true);
+  assert.equal(C.titlesMatch('Previous page', 'Current page'), false);
+  assert.equal(C.titlesMatch('Some older video title - Chan', 'A newer video title | Nebula'), false);
+  assert.equal(C.titlesMatch('', 'Anything'), true);
+});
+
+test('stripSiteName removes a trailing site name only', () => {
+  assert.equal(C.stripSiteName('Some video | Nebula', 'Nebula'), 'Some video');
+  assert.equal(C.stripSiteName('Some video - Vimeo', 'Vimeo'), 'Some video');
+  assert.equal(C.stripSiteName('Nebula', 'Nebula'), 'Nebula');
+  assert.equal(C.stripSiteName('Life in a Nebula', 'Nebula'), 'Life in a Nebula');
+  assert.equal(C.stripSiteName('Some video', ''), 'Some video');
+});
+
+test('videoFromProbe: video pages on other sites', () => {
+  const url = 'https://nebula.tv/videos/legaleagle-some-video';
+  const preview = { image: 'https://images.nebula.tv/abc?format=jpeg&width=1280', title: 'LegalEagle — Some Video Title' };
+  const media = { isVideo: true, currentTime: 125.4, duration: 1512, metaDuration: 1512, poster: '', channel: 'LegalEagle', siteName: 'Nebula' };
+  const v = C.videoFromProbe(media, preview, url, 'Some Video Title | Nebula');
+  assert.deepEqual(v, {
+    title: 'Some Video Title',
+    image: preview.image,
+    channel: 'LegalEagle',
+    duration: 1512,
+    position: 125.4,
+  });
+
+  // The player's poster wins over meta tags; meta tags from a previous page are ignored.
+  const stale = C.videoFromProbe(
+    { ...media, poster: 'https://cdn.test/poster.jpg', duration: null },
+    { image: 'https://cdn.test/old.jpg', title: 'Old Channel — An older video entirely' },
+    url,
+    'Some Video Title | Nebula',
+  );
+  assert.equal(stale.image, 'https://cdn.test/poster.jpg');
+  assert.equal(stale.channel, '');
+  assert.equal(stale.duration, 0);
+
+  assert.equal(C.videoFromProbe(null, preview, url, 'x'), null);
+  assert.equal(C.videoFromProbe({ ...media, isVideo: false }, preview, url, 'x'), null);
+  assert.equal(C.videoFromProbe(media, preview, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'x'), null);
+  assert.equal(C.videoFromProbe({ ...media, channel: 'Nebula' }, preview, url, 'Some Video Title | Nebula').channel, '');
+});
+
+test('video flag round-trips through the placeholder URL', () => {
+  const base = 'safari-web-extension://abc/';
+  const url = C.buildSuspendedUrl(base, { url: 'https://nebula.tv/videos/x', title: 'X', position: 30, duration: 60, video: true });
+  const info = C.parseSuspendedUrl(url);
+  assert.equal(info.video, true);
+  assert.equal(info.position, 30);
+  assert.equal(C.parseSuspendedUrl(C.buildSuspendedUrl(base, { url: 'https://example.com/' })).video, false);
+  // Other sites resume by seeking, not through the URL.
+  assert.equal(C.wakeUrl(info, C.DEFAULT_SETTINGS), 'https://nebula.tv/videos/x');
+});

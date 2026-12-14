@@ -115,6 +115,7 @@
     if (info.duration > 0 && Number.isFinite(info.duration)) p.set('d', String(Math.floor(info.duration)));
     if (info.channel) p.set('c', String(info.channel));
     if (info.key) p.set('k', String(info.key));
+    if (info.video) p.set('v', '1');
     u.search = p.toString();
     return u.toString();
   }
@@ -146,6 +147,7 @@
       duration: num(sp.get('d')),
       channel: sp.get('c') || '',
       key: sp.get('k') || '',
+      video: sp.get('v') === '1',
       hasPayload: valid,
     };
   }
@@ -261,11 +263,60 @@
     if (parseYouTube(pageUrl)) return ''; // videos use the real thumbnail
     const host = hostOf(pageUrl);
     if (/(^|\.)youtube\.com$/.test(host) && /\/img\/desktop\/yt_1200/.test(image)) return ''; // generic logo
-    const norm = (t) => cleanTitle(t).toLowerCase().replace(/\s+/g, ' ').trim();
-    const ogTitle = norm(meta.title);
-    const title = norm(docTitle);
-    if (ogTitle && title && !title.includes(ogTitle) && !ogTitle.includes(title)) return '';
+    if (!titlesMatch(meta.title, docTitle)) return '';
     return image;
+  }
+
+  // True when two titles describe the same page, allowing for a site name or channel added
+  // on either side ("Video | Nebula" and "Channel - Video"). Stale meta tags left behind by
+  // single-page navigation name a different page and do not match. Missing titles match.
+  const TITLE_SEPARATORS = /\s+[|\u2013\u2014\u00b7\u2022-]\s+/;
+  function titlesMatch(a, b) {
+    const norm = (t) => cleanTitle(t).toLowerCase().replace(/\s+/g, ' ').trim();
+    const x = norm(a);
+    const y = norm(b);
+    if (!x || !y || x.includes(y) || y.includes(x)) return true;
+    const parts = (t) => t.split(TITLE_SEPARATORS).filter((p) => p.length >= 8);
+    return parts(x).some((p) => y.includes(p)) || parts(y).some((p) => x.includes(p));
+  }
+
+  // "Some video | Nebula" -> "Some video" when the page names its site "Nebula".
+  function stripSiteName(title, siteName) {
+    const t = String(title || '').trim();
+    const site = String(siteName || '').trim();
+    if (!site || t.length <= site.length) return t;
+    const tail = t.slice(-site.length);
+    if (tail.toLowerCase() !== site.toLowerCase()) return t;
+    const head = t.slice(0, -site.length);
+    const m = head.match(/\s+[|\u2013\u2014\u00b7\u2022:-]\s*$/);
+    return m ? head.slice(0, m.index).trim() || t : t;
+  }
+
+  /*
+   * Video pages on sites other than YouTube (Nebula, Vimeo, news sites with a player...).
+   * `media` comes from the in-page probe: the main <video> element's state plus the page's
+   * video metadata. Returns null when the page is not a video page.
+   */
+  function videoFromProbe(media, preview, pageUrl, docTitle) {
+    if (!media || typeof media !== 'object' || !media.isVideo) return null;
+    if (parseYouTube(pageUrl)) return null;
+    const current = titlesMatch(preview && preview.title, docTitle); // meta tags describe this video
+    const poster = safeHttpUrl(safeImageSrc(media.poster));
+    const image = poster || pickPreviewImage(preview, pageUrl, docTitle);
+    const site = String(media.siteName || '');
+    let channel = current ? String(media.channel || '').trim() : '';
+    if (channel && site && channel.toLowerCase() === site.toLowerCase()) channel = '';
+    const live = Number(media.duration);
+    const fromMeta = current ? Number(media.metaDuration) : 0;
+    const duration = live > 0 && Number.isFinite(live) ? live : fromMeta > 0 && Number.isFinite(fromMeta) ? fromMeta : 0;
+    const position = Number(media.currentTime) > 0 ? Number(media.currentTime) : 0;
+    return {
+      title: stripSiteName(cleanTitle(docTitle), site),
+      image,
+      channel: channel.slice(0, 200),
+      duration,
+      position: duration && position > duration ? 0 : position,
+    };
   }
 
   function formatDuration(seconds) {
@@ -412,6 +463,7 @@
       position: info.position || 0,
       duration: info.duration || 0,
       channel: info.channel || '',
+      video: !!info.video,
       tabId: tab ? tab.id : null,
       windowId: tab ? tab.windowId : null,
       index: tab ? tab.index : null,
@@ -501,6 +553,9 @@
     safeHttpUrl,
     safeImageSrc,
     pickPreviewImage,
+    titlesMatch,
+    stripSiteName,
+    videoFromProbe,
     hostOf,
     buildSuspendedUrl,
     parseSuspendedUrl,
