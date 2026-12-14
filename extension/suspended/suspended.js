@@ -2,6 +2,7 @@
  * Placeholder page for a suspended tab. Everything it needs is in its own query string:
  *   u = original URL   t = title   f = favicon URL   p = saved position (s)
  *   d = duration (s)   c = channel name              k = registry key
+ *   i = preview image  v = 1 for a video page on a site other than YouTube
  * It never wakes on its own unless "Wake on focus" is enabled.
  */
 (function () {
@@ -18,12 +19,21 @@
   // Set the title before anything async so the tab bar looks right immediately.
   if (info.hasPayload) document.title = info.title || info.url;
 
-  function wake() {
+  async function wake() {
     if (waking || !info.hasPayload) return;
     const target = C.wakeUrl(info, settings);
     if (!target) return;
     waking = true;
     document.body.classList.add('waking');
+    if (info.video && settings.youtubeSavePosition && info.position >= C.MIN_RESUME_SECONDS) {
+      // Other video sites have no ?t= to resume with; the background seeks once the page loads.
+      try {
+        await Promise.race([
+          api.runtime.sendMessage({ type: 'resume-video', placeholder: location.href }),
+          new Promise((r) => setTimeout(r, 1000)),
+        ]);
+      } catch (e) { /* resume is best effort */ }
+    }
     location.replace(target); // replaces the placeholder in session history
   }
 
@@ -78,7 +88,7 @@
   // The page's own preview image. Shown only once it has loaded and is big enough, so a
   // missing or tiny image leaves the plain card. Images far from the usual 1.91:1 link
   // preview shape (channel pictures, logos) are shown whole over a blurred copy.
-  function showPreview(value) {
+  function showPreview(value, video) {
     const src = C.safeImageSrc(value);
     if (!src) return;
     const img = $('thumb-img');
@@ -95,7 +105,8 @@
         } catch (e) { /* the black background stays */ }
       }
       document.body.classList.remove('plain');
-      document.body.classList.add('thumb', 'preview');
+      document.body.classList.add('thumb');
+      if (!video) document.body.classList.add('preview'); // no play button on non-video pages
     }, { once: true });
     img.src = src;
   }
@@ -109,7 +120,7 @@
       $('channel').textContent = info.channel;
       $('channel').hidden = false;
     }
-    if (yt && info.position >= 1) {
+    if ((yt || info.video) && info.position >= 1) {
       $('progress').hidden = false;
       if (info.duration > 0) {
         const pct = Math.min(100, (info.position / info.duration) * 100);
@@ -121,7 +132,8 @@
       }
     }
     if (yt && settings.youtubeThumbnails) showThumbnail(yt.id);
-    else if (!yt && info.image && settings.pagePreviews) showPreview(info.image);
+    else if (info.video && info.image && settings.youtubeThumbnails) showPreview(info.image, true);
+    else if (!yt && !info.video && info.image && settings.pagePreviews) showPreview(info.image, false);
     applyFavicon();
   }
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   A free, open-source tab suspender for Safari on macOS.<br>
-  Puts tabs you are not using to sleep to free memory, keeps YouTube thumbnails visible, and resumes videos where you left off.
+  Puts tabs you are not using to sleep to free memory, keeps YouTube and Nebula thumbnails visible, and resumes videos where you left off.
 </p>
 
 <p align="center">
@@ -43,6 +43,11 @@ MIT licensed. No telemetry, no accounts, no server, no premium tier.
 - Saves the playback position and resumes there (`t=` is added, playlists are kept).
 - Shows the video thumbnail full-size, so sleeping videos stay recognisable in Tab Overview.
 - Handles autoplay and playlists that moved on to another video in a background tab.
+
+**Nebula and other video sites**
+- Video pages on other sites get the same card as YouTube: thumbnail, play button, title, channel and a progress bar. Tested with Nebula, and works on any site that plays video in the page itself and names a thumbnail for link previews.
+- Saves the playback position and seeks back to it once the woken page has loaded its player. If the site already resumed within a few seconds of that spot, it is left alone.
+- Players inside an embedded frame (a Vimeo player on a blog, for example) are not read; those pages get a plain card.
 
 **Other sites**
 - Shows the page's own preview image, the one link previews use: a channel picture on YouTube channel pages, the photo of a news article. Pages without one get a plain card with title and favicon.
@@ -126,7 +131,7 @@ one-minute alarm drives the idle checks.
 | `tabs` | Read tab addresses and titles to find idle tabs, and navigate tabs to and from the placeholder. |
 | `storage` | Settings, idle times and the list of sleeping tabs, stored locally. |
 | `alarms` | The one-minute timer that checks for idle tabs. |
-| `scripting` | Check a tab for playing media and unsaved input just before putting it to sleep, and read the YouTube position. |
+| `scripting` | Check a tab for playing media and unsaved input just before putting it to sleep, read the video position, and seek back to it after waking on sites other than YouTube. |
 | Access to all websites | Needed for `scripting` to work on whatever site a background tab shows. |
 
 No content script runs on every page and the extension fetches nothing itself. Its pages run
@@ -137,8 +142,9 @@ under a strict content security policy (no inline or remote script).
 Sleeping Tabs has no server and sends nothing anywhere. The addresses, titles and video
 positions of sleeping tabs are stored only on your Mac and are deleted when you wake or
 close the tab. Private-window tabs are never stored. A sleeping tab loads two kinds of
-images, both without a referrer: the YouTube thumbnail from `i.ytimg.com` on video tabs, and
-on other tabs the preview image the page itself named, from wherever the page keeps it.
+images, both without a referrer: the YouTube thumbnail from `i.ytimg.com` on YouTube tabs, and
+on other tabs the thumbnail or preview image the page itself named, from wherever the page
+keeps it (for Nebula, `images.nebula.tv`).
 Turn off "Show the video thumbnail" and "Show the page's preview image" in Settings to get
 a neutral card that loads nothing but the favicon.
 
@@ -175,6 +181,7 @@ Wake all tabs (Option+Shift+W in each window) before uninstalling.
 - Without website access, Sleeping Tabs cannot check tabs and leaves them alone (Settings > "Also put tabs to sleep that Sleeping Tabs cannot inspect" changes this).
 - After a relaunch Safari loads background tabs only when you visit them. Tabs it has not loaded use little memory and are skipped until then.
 - YouTube Shorts ignore the saved position and restart from the beginning.
+- On sites other than YouTube the position is restored by seeking after the page loads. A site that needs you to log in again, or shows an ad first, can start from the beginning instead.
 
 ## Roadmap
 

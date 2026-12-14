@@ -64,6 +64,23 @@ const plainHtml = (title, extra = '', head = '') =>
 const ogHead = (image, ogTitle) =>
   `<meta property="og:image" content="${image}"><meta property="og:title" content="${ogTitle}">`;
 
+// Modelled on a real nebula.tv watch page: server-rendered meta tags, player in the page.
+const NEBULA_URL = 'https://nebula.tv/videos/testcreator-some-video-title';
+const nebulaHtml = () => `<!doctype html><html><head>
+<title>Some Video Title | Nebula</title>
+<meta property="og:title" content="Test Creator — Some Video Title">
+<meta property="og:type" content="video.other">
+<meta property="og:image" content="https://images.nebula.tv/thumb-1?format=jpeg&amp;width=1280">
+<meta property="og:site_name" content="Nebula">
+<meta name="author" content="Test Creator">
+<meta property="video:duration" content="60">
+</head><body>
+<video style="width:640px;height:360px"></video>
+<script>
+  fetch('/silence.wav').then((r) => r.blob()).then((b) => { document.querySelector('video').src = URL.createObjectURL(b); });
+</script>
+</body></html>`;
+
 let ctx;
 let sw;
 let extId;
@@ -133,6 +150,12 @@ test.before(async () => {
     if (route.request().url().includes('maxresdefault')) return route.fulfill({ body: thumb, contentType: 'image/jpeg' });
     return route.fulfill({ status: 404, body: '' });
   });
+  await ctx.route('https://nebula.tv/**', (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/silence.wav') return route.fulfill({ body: wav, contentType: 'audio/wav' });
+    return route.fulfill({ body: nebulaHtml(), contentType: 'text/html' });
+  });
+  await ctx.route('https://images.nebula.tv/**', (route) => route.fulfill({ body: thumb, contentType: 'image/png' }));
   await ctx.route('https://example.test/**', (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === '/wide.png') return route.fulfill({ body: wide, contentType: 'image/png' });
@@ -391,6 +414,47 @@ test('preview images for other pages: wide, square, and stale meta tags', async 
   await pages.stale.waitForSelector('#title');
   assert.equal(await pages.stale.evaluate(() => document.body.classList.contains('plain')), true);
   for (const p of Object.values(pages).concat(keep)) await p.close();
+});
+
+test('video pages on other sites (Nebula): card, progress, and resume after waking', async () => {
+  const page = await ctx.newPage();
+  await page.goto(NEBULA_URL);
+  await page.evaluate(async () => {
+    const v = document.querySelector('video');
+    while (!v.src) await new Promise((r) => setTimeout(r, 20));
+    if (v.readyState < 1) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
+    v.currentTime = 25;
+    v.pause();
+  });
+  const id = await tabIdFor('nebula.tv/videos');
+  await sw$((i) => chrome.tabs.get(i).then((t) => globalThis.__sleepingTabs.suspendManual(t)), id);
+  await page.waitForURL(/suspended\.html/);
+  const params = new URL(page.url()).searchParams;
+  assert.equal(params.get('u'), NEBULA_URL);
+  assert.equal(params.get('v'), '1');
+  assert.equal(params.get('p'), '25');
+  assert.equal(params.get('d'), '60');
+  assert.equal(params.get('c'), 'Test Creator');
+  assert.equal(params.get('t'), 'Some Video Title');
+  assert.equal(params.get('i'), 'https://images.nebula.tv/thumb-1?format=jpeg&width=1280');
+
+  await page.waitForFunction(() => document.body.classList.contains('thumb'));
+  assert.equal(await page.evaluate(() => document.body.classList.contains('preview')), false);
+  assert.equal(await page.isVisible('#play'), true);
+  assert.equal(await page.textContent('#title'), 'Some Video Title');
+  assert.equal(await page.textContent('#channel'), 'Test Creator');
+  assert.match(await page.textContent('#progress-text'), /0:25 \/ 1:00/);
+  await shot(page, 'suspended-nebula');
+
+  await page.click('#stage');
+  await page.waitForURL(NEBULA_URL);
+  assert.equal(new URL(page.url()).search, ''); // no made-up URL parameters
+  await waitFor(
+    () => page.evaluate(() => Math.round(document.querySelector('video').currentTime)).catch(() => 0),
+    'video seeked back to 25 s',
+  );
+  assert.equal(await page.evaluate(() => Math.round(document.querySelector('video').currentTime)), 25);
+  await page.close();
 });
 
 test('popup and options pages render', async () => {

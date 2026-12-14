@@ -184,7 +184,14 @@ async function reconcile(tabs, { launch }) {
 /* ---------- in-page probe (runs in the tab, must be self-contained) ---------- */
 
 function pageProbe() {
-  const out = { href: location.href, title: document.title, favicon: '', preview: null, playing: false, dirty: false, yt: null };
+  const out = {
+    href: location.href, title: document.title, favicon: '', preview: null, media: null,
+    playing: false, dirty: false, yt: null,
+  };
+  const content = (sel) => {
+    const m = document.querySelector(sel);
+    return m ? (m.getAttribute('content') || '').trim() : '';
+  };
   try {
     const icons = Array.from(document.querySelectorAll('link[rel~="icon"]'));
     const isSvg = (l) => /svg/i.test(l.type || '') || /\.svg(\?|$)/i.test(l.href);
@@ -197,10 +204,6 @@ function pageProbe() {
 
   // The page's own preview image (what link previews show), plus the og:title it belongs to.
   try {
-    const content = (sel) => {
-      const m = document.querySelector(sel);
-      return m ? (m.getAttribute('content') || '').trim() : '';
-    };
     const image =
       content('meta[property="og:image:secure_url"]') || content('meta[property="og:image"]') ||
       content('meta[property="og:image:url"]') || content('meta[name="twitter:image"]') ||
@@ -209,6 +212,47 @@ function pageProbe() {
       image: image && image.length <= 4096 ? new URL(image, location.href).href : '',
       title: (content('meta[property="og:title"]') || content('meta[name="twitter:title"]')).slice(0, 300),
     };
+  } catch (e) { /* ignore */ }
+
+  // The page's main video, if it has one: the largest visible <video> that is not a short
+  // looping background clip. Pages that declare og:type video.* count even before their
+  // player has loaded.
+  try {
+    let main = null;
+    let best = 0;
+    for (const v of document.querySelectorAll('video')) {
+      const r = v.getBoundingClientRect();
+      const area = r.width * r.height;
+      const d = v.duration;
+      const real = Number.isFinite(d) ? d >= 30 : v.currentTime > 0;
+      if (v.loop || !real || area < 160 * 90 || area <= best) continue;
+      best = area;
+      main = v;
+    }
+    let channel = content('meta[name="author"]');
+    if (!channel) {
+      for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try {
+          const items = [].concat(JSON.parse(s.textContent));
+          const vo = items.find((x) => x && /VideoObject/.test(String(x['@type'])));
+          const who = vo && [].concat(vo.author || vo.creator || [])[0];
+          if (who) channel = String(typeof who === 'string' ? who : who.name || '');
+          if (vo) break;
+        } catch (e) { /* not JSON */ }
+      }
+    }
+    const isVideo = !!main || /^video(\.|$)/i.test(content('meta[property="og:type"]'));
+    if (isVideo) {
+      out.media = {
+        isVideo,
+        currentTime: main ? main.currentTime : null,
+        duration: main && Number.isFinite(main.duration) ? main.duration : null,
+        metaDuration: Number(content('meta[property="video:duration"]')) || null,
+        poster: main && main.poster && main.poster.length <= 4096 ? new URL(main.poster, location.href).href : '',
+        channel: channel.trim().slice(0, 200),
+        siteName: content('meta[property="og:site_name"]').slice(0, 100),
+      };
+    }
   } catch (e) { /* ignore */ }
 
   out.playing = Array.from(document.querySelectorAll('video, audio')).some(
@@ -295,6 +339,40 @@ function pageFaviconData(href) {
   });
 }
 
+// Runs in a woken tab: waits for its main video and seeks it to where the tab fell asleep.
+// Leaves the player alone when the site already restored a nearby position by itself.
+function pageSeek(position) {
+  return new Promise((resolve) => {
+    const end = Date.now() + 20000;
+    const pick = () => {
+      let main = null;
+      let best = 0;
+      for (const v of document.querySelectorAll('video')) {
+        if (v.loop || !(v.readyState >= 1) || !(v.duration > position)) continue;
+        const r = v.getBoundingClientRect();
+        const area = r.width * r.height;
+        if (area > best) { best = area; main = v; }
+      }
+      return main;
+    };
+    const attempt = () => {
+      const v = pick();
+      if (v) {
+        if (Math.abs(v.currentTime - position) > 5) v.currentTime = position;
+        // Some players reset to 0 right after loading; set it once more if that happened.
+        setTimeout(() => {
+          if (v.currentTime < 3) v.currentTime = position;
+          resolve(true);
+        }, 1500);
+        return;
+      }
+      if (Date.now() > end) return resolve(false);
+      setTimeout(attempt, 400);
+    };
+    attempt();
+  });
+}
+
 function pageReplace(url) {
   location.replace(url);
 }
@@ -364,16 +442,19 @@ async function suspendTab(tab, probe) {
   }
   // No usable reading (ad playing, tab never loaded): fall back to the URL's own t=.
   if (yt && position < C.MIN_RESUME_SECONDS && yt.start) position = yt.start;
+  const video = !yt && probe ? C.videoFromProbe(probe.media, probe.preview, href, resolved.title) : null;
+  if (video) ({ position, duration, channel } = video);
 
   const entry = C.entryFromInfo(
     {
       url: href,
-      title: resolved.title || href,
+      title: (video && video.title) || resolved.title || href,
       favicon: (probe && probe.favicon) || tab.favIconUrl || '',
-      image: yt || !probe ? '' : C.pickPreviewImage(probe.preview, href, resolved.title),
+      image: video ? video.image : yt || !probe ? '' : C.pickPreviewImage(probe.preview, href, resolved.title),
       position,
       duration,
       channel,
+      video: !!video,
     },
     C.randomKey(),
     tab,
@@ -413,6 +494,41 @@ async function trySuspend(tab, settings, mode) {
   return suspendTab(tab, probe);
 }
 
+/* ---------- resume position on other video sites ---------- */
+
+// YouTube resumes through ?t= in the URL. Other sites get a seek once the woken page has
+// loaded. The request is kept in storage, since the worker may stop in between.
+const SEEK_WINDOW_MS = 2 * 60 * 1000;
+
+async function queueSeek(tabId, info, settings) {
+  if (typeof tabId !== 'number' || !info || !info.video) return;
+  if (!settings.youtubeSavePosition || !(info.position >= C.MIN_RESUME_SECONDS)) return;
+  const url = C.safeHttpUrl(info.url);
+  if (!url) return;
+  await updateKey('pendingSeeks', (m) => {
+    const map = m || {};
+    const now = Date.now();
+    for (const [k, v] of Object.entries(map)) if (!v || now - v.at > SEEK_WINDOW_MS) delete map[k];
+    map[tabId] = { url, position: Math.floor(info.position), at: now };
+    return map;
+  });
+}
+
+async function runPendingSeek(tabId, tab) {
+  const { pendingSeeks } = await local.get('pendingSeeks');
+  const job = pendingSeeks && pendingSeeks[tabId];
+  if (!job) return;
+  const expired = Date.now() - job.at > SEEK_WINDOW_MS;
+  // A different host means a redirect is still on its way (or the tab went elsewhere).
+  if (!expired && C.hostOf(tab.url) !== C.hostOf(job.url)) return;
+  await updateKey('pendingSeeks', (m) => {
+    const map = m || {};
+    delete map[tabId];
+    return map;
+  });
+  if (!expired) api.scripting.executeScript({ target: { tabId }, func: pageSeek, args: [job.position] }).catch(() => {});
+}
+
 async function wakeTabs(tabIds) {
   const tabs = (await Promise.all(tabIds.map((id) => api.tabs.get(id).catch(() => null)))).filter(
     (t) => t && C.isSuspendedUrl(t.url),
@@ -434,7 +550,9 @@ async function wakeTabs(tabIds) {
       ? info
       : entries.find((e) => (info.key && e.key === info.key) || (e.tabId === t.id && !e.lost));
     const url = C.wakeUrl(source, settings);
-    if (url) await api.tabs.update(t.id, { url }).catch(() => {});
+    if (!url) continue;
+    await queueSeek(t.id, { ...source, video: info.video || source.video }, settings);
+    await api.tabs.update(t.id, { url }).catch(() => {});
   }
   return { ok: true, woken: tabs.length };
 }
@@ -697,6 +815,7 @@ api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         }
       });
     }
+    if (!info && changeInfo.status === 'complete') await runPendingSeek(tabId, tab);
   });
 });
 
@@ -745,6 +864,13 @@ async function onMessage(msg, sender) {
       return dismissLost(msg.keys);
     case 'lookup':
       return lookup(sender && sender.tab);
+    case 'resume-video':
+      // Sent by a placeholder right before it wakes itself.
+      return queueSeek(
+        sender && sender.tab && sender.tab.id,
+        C.parseSuspendedUrl(msg.placeholder || (sender && sender.url)),
+        await getSettings(),
+      );
     case 'tick':
       return tick();
     default:

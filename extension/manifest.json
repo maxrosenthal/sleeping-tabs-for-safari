@@ -3,7 +3,7 @@
   "name": "Sleeping Tabs for Safari",
   "short_name": "Sleeping Tabs",
   "version": "0.1.1",
-  "description": "Puts idle Safari tabs to sleep to free memory. Keeps YouTube thumbnails and resumes videos where you left off. Free, open source, no telemetry.",
+  "description": "Puts idle Safari tabs to sleep to free memory. Keeps video thumbnails and resumes videos where you left off. Free, open source, no telemetry.",
   "homepage_url": "https://github.com/maxrosenthal/sleeping-tabs-for-safari",
   "icons": {
     "16": "icons/icon-16.png",
