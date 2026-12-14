@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Video pages on Nebula and other sites get the YouTube-style sleeping card: thumbnail, play button, channel and progress bar, and the playback position is restored after waking. The "YouTube" section in Settings is now called "Videos" and its two options apply to all video sites.
-
 - Sleeping tabs of other sites show the page's own preview image (`og:image`), for example the channel picture on YouTube channel pages or an article's photo. Square images and logos are shown whole over a blurred backdrop. Can be turned off in Settings.
 
 ## 0.1.1
