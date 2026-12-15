@@ -6,7 +6,7 @@
   const local = api.storage.local;
 
   const CHECKS = ['skipPinned', 'skipAudible', 'skipDirtyForms', 'suspendUninspectable',
-    'youtubeSavePosition', 'youtubeThumbnails', 'pagePreviews', 'dimFavicon', 'wakeOnFocus'];
+    'youtubeSavePosition', 'youtubeThumbnails', 'pagePreviews', 'dimFavicon', 'wakeOnFocus', 'restoreReopened'];
 
   let savedTimer = null;
   function flashSaved() {
@@ -106,6 +106,10 @@
       ['Rewritten to current base', l.rewritten ?? '-'],
       ['Restored from registry', l.restored ?? '-'],
       ['Marked lost', l.lost ?? '-'],
+      ['Last empty tab seen', m.lastBlankTab
+        ? fmtTime(m.lastBlankTab.at) + ', position ' + (m.lastBlankTab.index + 1) + ' of ' + m.lastBlankTab.tabs +
+          (m.lastBlankTab.matched ? ', restored "' + m.lastBlankTab.matched + '"' : ', not restored')
+        : 'none'],
     ];
     const dl = $('diag');
     dl.textContent = '';

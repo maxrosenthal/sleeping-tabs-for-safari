@@ -164,6 +164,13 @@ async function reconcile(tabs, { launch }) {
       reg[key] = C.entryFromInfo(a.info, key, a.tab, now);
     }
     for (const k of plan.lost) Object.assign(reg[k], { lost: true, lostAt: now, tabId: null });
+    // Keep each sleeping tab's position current, so a tab Safari reopens blank can be
+    // recognised by where it appears.
+    const byId = new Map(tabs.map((t) => [t.id, t]));
+    for (const e of Object.values(reg)) {
+      const t = e && !e.lost && !e.closed && byId.get(e.tabId);
+      if (t) Object.assign(e, { windowId: t.windowId, index: t.index });
+    }
     for (const k of plan.stale) delete reg[k];
     for (const [k, e] of Object.entries(reg)) {
       if (!e || (e.lost && now - (e.lostAt || 0) > LOST_TTL_MS)) delete reg[k];
@@ -640,6 +647,21 @@ async function reopenClosed(keys) {
     .filter((e) => e.closed && (!keys || keys.includes(e.key)))
     .sort((a, b) => b.closedAt - a.closedAt);
   if (!keys) picked = picked.slice(0, 1);
+  // Reopened with Safari's Cmd+Shift+T and got an empty tab? Fill that tab instead of
+  // opening another one.
+  if (picked.length === 1) {
+    const current = await activeTab();
+    if (current && C.isBlankTab({ url: current.url, title: current.title })) {
+      const e = picked[0];
+      await api.tabs.update(current.id, { url: C.buildSuspendedUrl(BASE, e) });
+      await updateRegistry((reg) => {
+        if (reg[e.key]) {
+          Object.assign(reg[e.key], { closed: false, closedAt: null, shown: false, tabId: current.id, windowId: current.windowId, index: current.index });
+        }
+      });
+      return { ok: true, reopened: 1, reused: true };
+    }
+  }
   for (const e of picked) {
     const props = { url: C.buildSuspendedUrl(BASE, e), active: !keys || picked.length === 1 };
     const win = typeof e.windowId === 'number' ? await api.windows.get(e.windowId).catch(() => null) : null;
@@ -650,7 +672,7 @@ async function reopenClosed(keys) {
     const tab = await api.tabs.create(props).catch(() => api.tabs.create({ url: props.url, active: props.active }));
     await updateRegistry((reg) => {
       if (reg[e.key]) {
-        Object.assign(reg[e.key], { closed: false, closedAt: null, tabId: tab.id, windowId: tab.windowId, index: tab.index });
+        Object.assign(reg[e.key], { closed: false, closedAt: null, shown: false, tabId: tab.id, windowId: tab.windowId, index: tab.index });
       }
     });
   }
@@ -660,15 +682,39 @@ async function reopenClosed(keys) {
 // Safari's own "Reopen closed tab" (Cmd+Shift+T, Undo Close Tab): give the tab its
 // sleeping page back if it came back blank or without its query string.
 async function checkReopened(tab) {
+  if (C.isBlankTab(tab)) {
+    // A tab opened from a link also starts out empty. Only a tab that stays empty and was
+    // not opened from another tab can be a sleeping tab that Safari reopened blank.
+    if (typeof tab.openerTabId === 'number') return;
+    await sleep(1000);
+    const now = await api.tabs.get(tab.id).catch(() => null);
+    if (!now || !C.isBlankTab(now) || now.index !== tab.index) return;
+    tab = now;
+  }
   const { registry } = await local.get('registry');
-  const entry = C.findReopened(tab, Object.values(registry || {}), Date.now());
+  const entries = Object.values(registry || {});
+  if (!entries.some((e) => e && e.closed)) return;
+  const settings = await getSettings();
+  if (!settings.restoreReopened) return;
+  const siblings = typeof tab.windowId === 'number' ? await api.tabs.query({ windowId: tab.windowId }) : [];
+  const entry = C.findReopened(tab, entries, Date.now(), siblings.length);
+  if (C.isBlankTab(tab)) {
+    // What Safari reported for an empty tab, for Diagnostics.
+    await updateKey('meta', (m) => ({
+      ...(m || {}),
+      lastBlankTab: { at: Date.now(), index: tab.index, tabs: siblings.length, matched: entry ? entry.title || entry.url : null },
+    }));
+  }
   if (!entry) return;
-  await updateRegistry((reg) => {
-    const e = reg[entry.key];
-    if (e) Object.assign(e, { closed: false, closedAt: null, shown: true, tabId: tab.id, windowId: tab.windowId, index: tab.index });
-  });
   const url = C.buildSuspendedUrl(BASE, entry);
   const info = C.parseSuspendedUrl(tab.url);
+  // "shown" only once the placeholder is actually in the tab, so events from the empty
+  // page it replaces are not taken as "woken" (which forgets the entry).
+  const shown = !!(info && info.hasPayload);
+  await updateRegistry((reg) => {
+    const e = reg[entry.key];
+    if (e) Object.assign(e, { closed: false, closedAt: null, shown, tabId: tab.id, windowId: tab.windowId, index: tab.index });
+  });
   if (!info || !info.hasPayload) {
     await api.tabs.update(tab.id, { url }).catch(() => {});
     return;
@@ -809,6 +855,14 @@ api.tabs.onActivated.addListener(({ tabId, windowId }) =>
     });
     // The tab we just left was in use until now.
     await stamp(prev !== undefined && prev !== tabId ? [tabId, prev] : [tabId]);
+    const tab = await api.tabs.get(tabId).catch(() => null);
+    if (tab && C.isSuspendedUrl(tab.url)) {
+      await updateRegistry((reg) => {
+        for (const e of Object.values(reg)) {
+          if (e && e.tabId === tabId && !e.lost && !e.closed) Object.assign(e, { windowId: tab.windowId, index: tab.index });
+        }
+      });
+    }
   }),
 );
 

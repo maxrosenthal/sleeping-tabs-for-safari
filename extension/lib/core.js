@@ -33,6 +33,7 @@
     titlePrefix: '',
     dimFavicon: true,
     wakeOnFocus: false,
+    restoreReopened: true, // refill sleeping tabs that Safari's Reopen Closed Tab brings back blank
   });
 
   /* ---------- settings ---------- */
@@ -550,7 +551,14 @@
    * only kept the title. Finds the recently closed entry such a tab belongs to.
    */
   const REOPEN_WINDOW_MS = 10 * 60 * 1000;
-  function findReopened(tab, entries, now) {
+  const BLANK_REOPEN_MS = 60 * 1000;
+  const isBlankTab = (tab) =>
+    !!tab && (!tab.url || /^about:blank$/i.test(tab.url)) && (!tab.title || tab.title === tab.url);
+
+  // `tabCount` is the number of tabs in the tab's window. A tab that came back completely
+  // blank is matched by position: same window, same place, within a minute of the close,
+  // and not at the end of the window, where a new empty tab (Cmd+T) would also appear.
+  function findReopened(tab, entries, now, tabCount) {
     if (!tab) return null;
     const closed = (entries || [])
       .filter((e) => e && e.closed && now - (e.closedAt || 0) <= REOPEN_WINDOW_MS)
@@ -560,6 +568,11 @@
     if (info && info.key) return closed.find((e) => e.key === info.key) || null;
     if (info && info.hasPayload) return closed.find((e) => e.url === info.url) || null;
     if (!info && tab.url && !/^about:blank$/i.test(tab.url)) return null; // a real page
+    if (isBlankTab(tab)) {
+      if (!(typeof tabCount === 'number' && tab.index < tabCount - 1)) return null;
+      return closed.find((e) => e.windowId === tab.windowId && e.index === tab.index &&
+        now - (e.closedAt || 0) <= BLANK_REOPEN_MS) || null;
+    }
     const title = String(tab.title || '').trim();
     if (!title) return null;
     return closed.find((e) => e.title && (title === e.title || title.endsWith(' ' + e.title))) || null;
@@ -602,5 +615,6 @@
     entryFromInfo,
     planRecovery,
     findReopened,
+    isBlankTab,
   };
 });
