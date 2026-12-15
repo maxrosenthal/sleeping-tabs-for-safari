@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- Closed sleeping tabs can be brought back. If Safari's Reopen Closed Tab restores one as a blank tab, or without its address details, Sleeping Tabs puts the sleeping page back. Closed sleeping tabs are kept for a day: the popup offers to reopen the last one, Option+Shift+T does the same, and Settings > Recovery lists them all.
-- Safari's Reopen Closed Tab brings a sleeping tab back as a completely empty tab, without address or title. Sleeping Tabs now recognises it by its position (same window and place, within a minute) and fills it in. At the end of a window, where new tabs also open, it cannot tell the difference; there, Option+Shift+T or the popup's Reopen button fills the empty tab instead of opening another one. Can be turned off in Settings > Recovery, and Diagnostics shows the last empty tab it saw.
+- Closed a sleeping tab by mistake? Safari's Reopen Closed Tab (Cmd+Shift+T) brings it back as an empty tab, and Sleeping Tabs now fills it in again when it reappears in its old place. For the last tab in a window, where new tabs also open, press Option+Shift+T afterwards. Can be turned off in Settings > Recovery.
+- Closed sleeping tabs are kept for a day. Option+Shift+T reopens the last one, the popup offers a Reopen button for an hour, and Settings > Recovery has a "Recently closed" list.
+- Diagnostics shows the last empty tab Sleeping Tabs saw and whether it was restored.
 
 ## 0.2.0
 
