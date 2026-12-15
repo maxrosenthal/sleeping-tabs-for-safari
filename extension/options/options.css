@@ -26,11 +26,13 @@ textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monosp
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 button { font: inherit; color: inherit; background: var(--btn); border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; }
 .row { display: flex; gap: 8px; margin-top: 8px; }
-#lost-list { list-style: none; padding: 0; margin: 0; }
-#lost-list li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
-#lost-list li:first-child { border-top: 0; }
-#lost-list .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#lost-list a { color: var(--accent); }
+.tab-list { list-style: none; padding: 0; margin: 0; }
+.tab-list li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+.tab-list li:first-child { border-top: 0; }
+.tab-list .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-list .when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tab-list a { color: var(--accent); }
+h3 { font-size: 13px; margin: 16px 0 6px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }

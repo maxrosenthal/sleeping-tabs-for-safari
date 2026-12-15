@@ -457,6 +457,49 @@ test('video pages on other sites (Nebula): card, progress, and resume after waki
   await page.close();
 });
 
+test('closed sleeping tabs can be reopened: blank restore, full restore, and the reopen command', async () => {
+  const keep = await ctx.newPage(); // so closing the test tab does not close the window
+  await keep.goto('https://example.test/keep');
+  const registry = () => sw$(() => chrome.storage.local.get('registry').then((d) => Object.values(d.registry || {})));
+  const entryFor = async (url) => (await registry()).find((e) => e.url === url);
+  const URL_ = 'https://example.test/closeme';
+
+  const page = await ctx.newPage();
+  await page.goto(URL_);
+  const id = await tabIdFor('example.test/closeme');
+  await sw$((i) => chrome.tabs.get(i).then((t) => globalThis.__sleepingTabs.suspendManual(t)), id);
+  await page.waitForURL(/suspended\.html/);
+  const placeholder = page.url();
+  await waitFor(async () => (await entryFor(URL_))?.shown, 'placeholder shown');
+  await page.close();
+  await waitFor(async () => (await entryFor(URL_))?.closed, 'entry kept as closed');
+
+  // 1. Safari brings it back as a blank tab that only kept the title.
+  const blank = await ctx.newPage();
+  await blank.evaluate(() => { document.title = 'Example /closeme'; });
+  await blank.waitForURL(/suspended\.html/);
+  assert.equal(new URL(blank.url()).searchParams.get('u'), URL_);
+  await waitFor(async () => (await entryFor(URL_))?.closed === false, 'entry reopened');
+  await blank.close();
+  await waitFor(async () => (await entryFor(URL_))?.closed, 'closed again');
+
+  // 2. Safari brings back the full placeholder address.
+  const full = await ctx.newPage();
+  await full.goto(placeholder);
+  await waitFor(async () => (await entryFor(URL_))?.closed === false, 'entry rebound');
+  await full.close();
+  await waitFor(async () => (await entryFor(URL_))?.closed, 'closed a third time');
+
+  // 3. The extension's own reopen command.
+  const res = await sw$(() => globalThis.__sleepingTabs.reopenClosed());
+  assert.equal(res.reopened, 1);
+  const reopened = await waitFor(() => ctx.pages().find((p) => p.url().includes('suspended.html') && p.url().includes('closeme')), 'reopened tab');
+  await reopened.waitForFunction(() => document.getElementById('title').textContent === 'Example /closeme');
+  assert.equal((await entryFor(URL_)).closed, false);
+  await reopened.close();
+  await keep.close();
+});
+
 test('popup and options pages render', async () => {
   const yt = await openYouTube(false, 100);
   const id = await tabIdFor('youtube.com/watch');

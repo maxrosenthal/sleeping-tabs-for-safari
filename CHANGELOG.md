@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Closed sleeping tabs can be brought back. If Safari's Reopen Closed Tab restores one as a blank tab, or without its address details, Sleeping Tabs puts the sleeping page back. Closed sleeping tabs are kept for a day: the popup offers to reopen the last one, Option+Shift+T does the same, and Settings > Recovery lists them all.
+
 ## 0.2.0
 
 - Video pages on Nebula and other sites get the YouTube-style sleeping card: thumbnail, play button, channel and progress bar, and the playback position is restored after waking. The "YouTube" section in Settings is now called "Videos" and its two options apply to all video sites.

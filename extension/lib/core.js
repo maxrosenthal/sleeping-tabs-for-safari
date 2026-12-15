@@ -544,6 +544,27 @@
     return plan;
   }
 
+  /*
+   * Safari's "Reopen closed tab" brings a closed sleeping tab back in one of several
+   * shapes: the placeholder URL (sometimes without its query string), or a blank tab that
+   * only kept the title. Finds the recently closed entry such a tab belongs to.
+   */
+  const REOPEN_WINDOW_MS = 10 * 60 * 1000;
+  function findReopened(tab, entries, now) {
+    if (!tab) return null;
+    const closed = (entries || [])
+      .filter((e) => e && e.closed && now - (e.closedAt || 0) <= REOPEN_WINDOW_MS)
+      .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+    if (!closed.length) return null;
+    const info = parseSuspendedUrl(tab.url);
+    if (info && info.key) return closed.find((e) => e.key === info.key) || null;
+    if (info && info.hasPayload) return closed.find((e) => e.url === info.url) || null;
+    if (!info && tab.url && !/^about:blank$/i.test(tab.url)) return null; // a real page
+    const title = String(tab.title || '').trim();
+    if (!title) return null;
+    return closed.find((e) => e.title && (title === e.title || title.endsWith(' ' + e.title))) || null;
+  }
+
   return {
     SUSPENDED_PATH,
     MIN_RESUME_SECONDS,
@@ -580,5 +601,6 @@
     randomKey,
     entryFromInfo,
     planRecovery,
+    findReopened,
   };
 });

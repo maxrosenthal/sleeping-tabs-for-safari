@@ -59,6 +59,12 @@
       },
       "description": "Wake all tabs in this window"
     },
+    "reopen-closed": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Reopen the last closed sleeping tab"
+    },
     "toggle-site": {
       "description": "Never put this site to sleep (toggle)"
     },

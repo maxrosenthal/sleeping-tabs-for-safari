@@ -66,6 +66,28 @@
       list.appendChild(li);
     }
     $('lost-empty').hidden = st.lost.length > 0;
+
+    const closedList = $('closed-list');
+    closedList.textContent = '';
+    for (const e of st.closed || []) {
+      const li = document.createElement('li');
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = e.title || e.url;
+      t.title = e.url;
+      const when = document.createElement('span');
+      when.className = 'when';
+      when.textContent = new Date(e.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const reopen = document.createElement('button');
+      reopen.textContent = 'Reopen';
+      reopen.addEventListener('click', async () => {
+        await api.runtime.sendMessage({ type: 'reopen-closed', keys: [e.key] });
+        renderStatus();
+      });
+      li.append(t, when, reopen);
+      closedList.appendChild(li);
+    }
+    $('closed-empty').hidden = (st.closed || []).length > 0;
     $('lost-actions').hidden = st.lost.length === 0;
 
     const m = st.meta || {};

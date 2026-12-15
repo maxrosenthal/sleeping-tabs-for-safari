@@ -177,11 +177,11 @@
   document.addEventListener('visibilitychange', () => {
     if (settings.wakeOnFocus && document.visibilityState === 'visible') wake();
   });
-  api.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === 'wake-request' && myTabId !== null && Array.isArray(msg.tabIds) &&
-        msg.tabIds.includes(myTabId)) {
-      wake();
-    }
+  api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || myTabId === null || !Array.isArray(msg.tabIds) || !msg.tabIds.includes(myTabId)) return false;
+    if (msg.type === 'wake-request') wake();
+    if (msg.type === 'ping') sendResponse(true); // "this sleeping page is loaded"
+    return false;
   });
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.settings || !info.hasPayload) return;
