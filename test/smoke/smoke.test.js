@@ -500,6 +500,49 @@ test('closed sleeping tabs can be reopened: blank restore, full restore, and the
   await keep.close();
 });
 
+test('a sleeping tab that Safari reopens completely empty is filled in', async () => {
+  const registry = () => sw$(() => chrome.storage.local.get('registry').then((d) => Object.values(d.registry || {})));
+  const entryFor = async (url) => (await registry()).find((e) => e.url === url);
+  const URL_ = 'https://example.test/middle';
+  const left = await ctx.newPage();
+  await left.goto('https://example.test/left');
+  const page = await ctx.newPage();
+  await page.goto(URL_);
+  const right = await ctx.newPage();
+  await right.goto('https://example.test/right');
+
+  const id = await tabIdFor('example.test/middle');
+  await sw$((i) => chrome.tabs.get(i).then((t) => globalThis.__sleepingTabs.suspendManual(t)), id);
+  await page.waitForURL(/suspended\.html/);
+  await page.bringToFront(); // switching to it records its current position
+  await waitFor(async () => (await entryFor(URL_))?.shown, 'placeholder shown');
+  const { index, windowId } = await sw$((i) => chrome.tabs.get(i), id);
+  await page.close();
+  await waitFor(async () => (await entryFor(URL_))?.closed, 'kept as closed');
+
+  // Safari's Reopen Closed Tab: an empty tab at the old position, no address, no title.
+  const newTab = ctx.waitForEvent('page');
+  await sw$(({ index, windowId }) => chrome.tabs.create({ index, windowId, url: 'about:blank' }), { index, windowId });
+  const reopened = await newTab;
+  await reopened.waitForURL(/suspended\.html/);
+  assert.equal(new URL(reopened.url()).searchParams.get('u'), URL_);
+  await reopened.close();
+  await waitFor(async () => (await entryFor(URL_))?.closed, 'closed again');
+
+  // An empty tab at the end of the window is left alone, but Option+Shift+T fills it.
+  const endTab = ctx.waitForEvent('page');
+  await sw$((windowId) => chrome.tabs.create({ windowId, url: 'about:blank', active: true }), windowId);
+  const end = await endTab;
+  await new Promise((r) => setTimeout(r, 1800));
+  assert.equal(end.url(), 'about:blank');
+  const endId = await sw$(() => chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => t.id));
+  const res = await sw$(() => globalThis.__sleepingTabs.reopenClosed());
+  assert.equal(res.reused, true);
+  await end.waitForURL(/suspended\.html/);
+  assert.equal((await entryFor(URL_)).tabId, endId);
+  for (const p of [end, left, right]) await p.close();
+});
+
 test('popup and options pages render', async () => {
   const yt = await openYouTube(false, 100);
   const id = await tabIdFor('youtube.com/watch');

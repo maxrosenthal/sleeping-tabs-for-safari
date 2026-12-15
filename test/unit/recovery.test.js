@@ -143,3 +143,18 @@ test('findReopened: recognises a closed sleeping tab that Safari reopened', () =
   assert.equal(C.findReopened({ url: '', title: 'Something else' }, entries, now), null);
   assert.equal(C.findReopened({ url: '', title: 'Article A' }, [open], now), null);
 });
+
+test('findReopened: a completely blank tab is matched by position only', () => {
+  const now = 2_000_000_000;
+  const e = { key: 'a', url: 'https://example.com/a', title: 'A', closed: true, closedAt: now - 5000, windowId: 1, index: 3 };
+  const blank = { url: '', title: '', windowId: 1, index: 3 };
+  assert.equal(C.findReopened(blank, [e], now, 8), e);
+  assert.equal(C.findReopened({ ...blank, url: 'about:blank', title: 'about:blank' }, [e], now, 8), e);
+  // Wrong place, other window, too late, or at the end of the window (where Cmd+T opens).
+  assert.equal(C.findReopened({ ...blank, index: 4 }, [e], now, 8), null);
+  assert.equal(C.findReopened({ ...blank, windowId: 2 }, [e], now, 8), null);
+  assert.equal(C.findReopened(blank, [e], now + 61000, 8), null);
+  assert.equal(C.findReopened(blank, [e], now, 4), null);
+  assert.equal(C.findReopened(blank, [e], now), null);
+  assert.equal(C.isBlankTab({ url: 'https://example.com/', title: '' }), false);
+});
